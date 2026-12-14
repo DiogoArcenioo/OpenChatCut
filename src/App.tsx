@@ -1,4 +1,5 @@
 
+import { ProductionRoute } from './components/production/ProductionWorkspace';
 import { ScriptRoute } from './components/scripts/ScriptWorkspace';
 import { useT } from './i18n/locale';
 import {
@@ -19,6 +20,7 @@ export default function App() {
   useUiScaleShortcuts();
   const { projects, refresh } = useProjects();
 
+  if (route.name === 'production') return <ProductionRoute key={route.id} id={route.id} />;
   if (route.name === 'script') return <ScriptRoute key={route.id} id={route.id} />;
   if (!projects) return <AppSplash text={t('加载中…')} />;
   if (route.name === 'editor') {

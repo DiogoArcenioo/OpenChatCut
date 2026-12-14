@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { chaptersOf, initialProduction, selectedWords, canStart, sourceChanged, replaceSource, durationLabel } from './productionModel';
+import type { ScriptProject } from '../scripts/scriptProjects';
+const s:ScriptProject={id:'test',title:'Teste',updatedAt:1,blocks:[{id:'a',kind:'paragraph',text:'um dois'},{id:'b',kind:'chapter',text:'Capítulo'},{id:'c',kind:'paragraph',text:'três quatro cinco'}]};
+const p=initialProduction(s);
+assert.deepEqual(chaptersOf(s).map(c=>c.words),[2,3]);
+assert.equal(selectedWords(p),5);
+assert.equal(canStart(p),false);
+assert.equal(canStart({...p,approved:true}),true);
+assert.equal(canStart({...p,approved:true,selectedIds:[]}),false);
+assert.equal(selectedWords({...p,selectedIds:['b']}),3);
+assert.equal(durationLabel(145,145),'1:00');
+assert.equal(sourceChanged(p,{...s,updatedAt:2}),false);
+assert.equal(sourceChanged(p,{...s,title:'Novo'}),true);
+assert.equal(replaceSource({...p,approved:true,status:'active'},{...s,title:'Novo'}).status,'draft');
+console.log('production model verified');

@@ -26,7 +26,7 @@ export function ScriptProjects() {
     {error && <p role="alert">{error}</p>}
     <div className="occ-writing-grid">{items.filter(p=>p.title.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(p=><article key={p.id} style={{background:theme.panel,border:'1px solid '+theme.border}}>
       <button className="occ-writing-open" style={{color:theme.text}} onClick={()=>navigateTo('#/script/'+p.id)}>▤ <strong>{p.title || 'Sem título'}</strong><small>{narrationWords(p)} palavras · {new Date(p.updatedAt).toLocaleDateString('pt-BR')}</small></button>
-      <div className="occ-writing-actions"><button style={button} disabled={busy} onClick={()=>void run(()=>duplicateScript(p))}>Duplicar</button><button style={button} onClick={()=>download(p,true)}>Exportar</button><button style={button} disabled={busy} onClick={()=>{if(window.confirm('Excluir este roteiro?'))void run(()=>deleteScript(p));}}>Excluir</button></div>
+      <div className="occ-writing-actions"><button style={button} disabled={busy} onClick={()=>void run(()=>duplicateScript(p))}>Duplicar</button><button style={button} onClick={()=>navigateTo('#/production/'+p.id)}>Produzir vídeo</button><button style={button} onClick={()=>download(p,true)}>Exportar</button><button style={button} disabled={busy} onClick={()=>{if(window.confirm('Excluir este roteiro?'))void run(()=>deleteScript(p));}}>Excluir</button></div>
     </article>)}</div>
     {items.length===0 && <p style={{color:theme.textDim}}>Crie um roteiro para começar a escrever.</p>}
   </section>;
@@ -79,7 +79,7 @@ function ScriptEditor({initial}:{initial:ScriptProject}) {
   const words=narrationWords(project);const seconds=Math.round(words/145*60);
   const duration=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   return <main className="occ-script-workspace" style={{background:theme.bg,color:theme.text}} data-revision={revision}>
-    <header className="occ-script-bar"><button style={button} onClick={async()=>{try{await flush();navigateTo('#/');}catch{/* stay on page */}}}>← Projetos</button><strong>Editor de roteiros</strong><span role="status">{status}</span><button style={button} onClick={()=>void flush().catch(()=>undefined)}>Salvar</button></header>
+    <header className="occ-script-bar"><button style={button} onClick={async()=>{try{await flush();navigateTo('#/');}catch{/* stay on page */}}}>← Projetos</button><strong>Editor de roteiros</strong><span role="status">{status}</span><button style={button} onClick={()=>void flush().catch(()=>undefined)}>Salvar</button><button style={{...button,background:theme.accent,color:theme.bg}} disabled={!narrationWords(project)} onClick={async()=>{try{await flush();navigateTo('#/production/'+current.current.id);}catch{/* preserve unsaved script */}}}>Produzir vídeo</button></header>
     <div className="occ-script-tools">
       <button style={button} disabled={!undo.current.length} onClick={()=>step(true)}>Desfazer</button><button style={button} disabled={!redo.current.length} onClick={()=>step(false)}>Refazer</button>
       <button style={button} onClick={()=>{if(active)updateBlock(active,{kind:'chapter'});else insert('chapter');}}>Título de capítulo</button>
