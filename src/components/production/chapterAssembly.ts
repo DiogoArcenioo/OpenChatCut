@@ -24,11 +24,15 @@ export function assembleChapter(plan:ChapterPlan,a:ChapterAudio,media:SavedMedia
    const sourceFrames=m.kind==='image'?duration:Math.floor((m.durationSeconds??0)*FPS);
    if(sourceFrames>=duration){addFile(m.localSrc,m.kind,m.title??m.query,b.start,duration,sourceFrames,{volume:0,...(m.kind==='image'&&scene.movement!=='static'?{zoom:{shape:scene.movement==='push'?'slow-push':'zoom-out',magnification:1.12},backgroundFill:true}:{})});hasPicture=true;}
   }
+  if(scene.motion==='custom'){
+   if(!hasPicture)items.push({id:id(),track:'V2',name:'PENDENTE · Motion exclusivo',kind:'motion-graphic',code:MOTION_CODE,props:{text:'Motion exclusivo pendente',variant:'concept',accent,overlay:false},startFrame:b.start,durationInFrames:duration,width:1920,height:1080});
+   continue;
+  }
   if(!hasPicture||scene.motion!=='none'){
    const label=scene.label.trim()||(!hasPicture?'Mídia pendente':'');
    if(label)items.push({id:id(),track:'V2',name:'Motion · '+label,kind:'motion-graphic',code:MOTION_CODE,props:{text:label,variant:scene.motion,accent,overlay:hasPicture},startFrame:b.start,durationInFrames:duration,width:1920,height:1080});
   }
  }
- const state:TimelineState={fps:FPS,width:1920,height:1080,items,assets,selectedId:null,trackOrder:['V2','V1','A1'],tracks:{V2:{kind:'video',name:'Motion graphics'},V1:{kind:'video',name:'Mídias reais'},A1:{kind:'audio',name:'Narração',role:'anchor'}},markers:plan.beats.map(b=>({id:id(),scope:'project',fromFrame:b.start,durationFrames:b.end-b.start,note:b.text+' | '+(plan.scenes.find(s=>s.beatId===b.id)?.reason??''),color:'blue'}))};
+ const state:TimelineState={fps:FPS,width:1920,height:1080,items,assets,selectedId:null,trackOrder:['V2','V1','A1'],tracks:{V2:{kind:'video',name:'Motion graphics'},V1:{kind:'video',name:'Mídias reais'},A1:{kind:'audio',name:'Narração',role:'anchor'}},markers:plan.beats.map(b=>({id:id(),scope:'project',fromFrame:b.start,durationFrames:b.end-b.start,note:b.text+' | '+(plan.scenes.find(s=>s.beatId===b.id)?.reason??'')+(plan.scenes.find(s=>s.beatId===b.id)?.motion==='custom'?' | MOTION PENDENTE: '+plan.scenes.find(s=>s.beatId===b.id)?.motionBrief:''),color:'blue'}))};
  return docFromTimeline(state,'Capítulo');
 }

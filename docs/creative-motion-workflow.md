@@ -1,0 +1,5 @@
+# Motion graphics: criação livre
+O perfil de edição tem quatro modos, com Criativo como padrão. São instruções para os agentes, não um bloqueio técnico. A biblioteca nunca é obrigatória.
+O storyboard aceita motion custom e motionBrief. A montagem mantém mídias reais quando disponíveis, cria marcador MOTION PENDENTE e, quando não há imagem, um placeholder explícito. O agente deve criar código Remotion usando ferramentas nativas no projeto montado, substituir placeholders, revisar a cena no preview e solicitar aprovação. O storyboard não executa código gerado.
+A biblioteca de motions aprovados na Central de Produção salva uma cópia de um clipe de motion de um capítulo montado, após confirmação do usuário. Preserva o pool de assets do projeto para dependências de props. Abre como projeto independente editável, sem alterar o original. Inserção direta na timeline e descoberta desta biblioteca específica via MCP ainda não implementadas. O editor também tem a biblioteca nativa manage_template.
+A compilação não garante segurança absoluta nem qualidade visual; revise código e preview. Não publique servidor sem proteção.

@@ -57,6 +57,7 @@ export async function collectAllUploadRefs(excludeId?: string): Promise<Set<stri
     // It will delete all the assets it is using, so it degenerates into scanning the path in the original bytes: it is better to keep more than to delete by mistake.
     for (const src of rawUploadSrcs(await loadRawProject(id))) refs.add(src);
   }
+  for (const src of rawUploadSrcs(await kvGet<unknown>('writing-approved-motions'))) refs.add(src);
   // Writing projects own downloaded research media and narration independently of video timelines.
   for (const key of await kvKeys()) {
     if (!key.startsWith('writing-media:') && !key.startsWith('writing-narration:')) continue;

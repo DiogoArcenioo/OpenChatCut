@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {theme} from '../../theme';
-import {PRESETS,SOURCES,freshProfile,loadProfiles,saveProfile,removeProfile,profileSnapshot,profileInstructions,validateProfile,type EditingProfile} from './profileModel';
+import {PRESETS,SOURCES,MOTION_MODES,freshProfile,loadProfiles,saveProfile,removeProfile,profileSnapshot,profileInstructions,validateProfile,type EditingProfile} from './profileModel';
 import './profiles.css';
 const btn:CSSProperties={border:'1px solid '+theme.border,background:theme.panel,color:theme.text,borderRadius:6,padding:'8px 12px',cursor:'pointer'};
 function useProfiles(){
@@ -24,6 +24,7 @@ function ProfileForm({profile:p,busy,onChange,onCancel,onSave}:{profile:EditingP
  return <form className="occ-profile-form" style={{background:theme.panel,borderColor:theme.border}} onSubmit={e=>{e.preventDefault();onSave();}}><h3>Personalizar perfil</h3><fieldset disabled={busy}><div className="occ-profile-fields">{textFields.map(([key,label])=><label key={key}>{label}<input value={p[key]} maxLength={240} required={key==='name'} onChange={e=>patch(key,e.target.value)}/></label>)}
  <label>Duração média de cena (s)<input type="number" min={1} max={60} value={p.sceneSeconds} onChange={e=>patch('sceneSeconds',Number(e.target.value))}/></label>
  <label>Frequência de motion graphics<select value={p.motionFrequency} onChange={e=>patch('motionFrequency',e.target.value as EditingProfile['motionFrequency'])}><option value="low">Baixa</option><option value="medium">Média</option><option value="high">Alta</option></select></label>
+ <label>Liberdade criativa dos motions<select value={p.motionCreationMode??'creative'} onChange={e=>patch('motionCreationMode',e.target.value as EditingProfile['motionCreationMode'])}>{MOTION_MODES.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select><small>{MOTION_MODES.find(m=>m.id===(p.motionCreationMode??'creative'))?.instruction}</small></label>
  <label>Preferência de mídia<select value={p.mediaPolicy} onChange={e=>patch('mediaPolicy',e.target.value as EditingProfile['mediaPolicy'])}><option value="real">Registros reais</option><option value="mixed">Reais e geradas</option><option value="generated">Priorizar geradas</option></select></label>
  {([['musicVolume','Volume da música'],['sfxVolume','Volume dos efeitos']] as const).map(([key,label])=><label key={key}>{label} ({p[key]}%)<input type="range" min={0} max={100} value={p[key]} onChange={e=>patch(key,Number(e.target.value))}/></label>)}</div>
  <div className="occ-profile-fields">{longFields.map(([key,label])=><label key={key}>{label}<textarea rows={3} value={p[key]} maxLength={6000} onChange={e=>patch(key,e.target.value)}/></label>)}</div>

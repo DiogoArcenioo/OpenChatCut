@@ -3,10 +3,10 @@ import type {ChapterAudio} from './narrationModel';
 import {audioPath,isApproved,splitText} from './narrationCore.ts';
 import type {SavedMedia} from './productionMediaModel';
 export const FPS=30;
-export type Motion='none'|'title'|'date'|'concept';
+export type Motion='none'|'title'|'date'|'concept'|'custom';
 export type Movement='static'|'push'|'pull';
 export interface SpeechBeat {id:string;text:string;start:number;end:number;src?:string;estimated:boolean}
-export interface Scene {beatId:string;mediaId:string|null;motion:Motion;label:string;movement:Movement;reason:string;searchQuery:string}
+export interface Scene {beatId:string;mediaId:string|null;motion:Motion;label:string;movement:Movement;reason:string;searchQuery:string;motionBrief?:string}
 export interface ChapterPlan {version:1;chapterId:string;signature:string;beats:SpeechBeat[];scenes:Scene[];origin:'ai'|'local';approved:boolean;projectId?:string;updatedAt:number}
 export function speechBeats(c:Chapter,a:ChapterAudio,wpm:number):SpeechBeat[]{
  if(a.manual&&audioPath(a.manual.src)&&Number.isFinite(a.manual.duration)&&a.manual.duration>0){
@@ -32,8 +32,9 @@ export function validateScenes(raw:unknown,beats:SpeechBeat[],media:SavedMedia[]
  if(!Array.isArray(raw)||raw.length!==beats.length)throw Error('Storyboard incompleto.');
  const ids=new Set(media.map(m=>m.id));const seen=new Set<string>();
  const scenes=raw.map((value):Scene=>{if(!value||typeof value!=='object')throw Error('Cena inválida.');const s=value as Scene;
- if(typeof s.beatId!=='string'||!beats.some(b=>b.id===s.beatId)||seen.has(s.beatId)||!(s.mediaId===null||ids.has(s.mediaId))||!['none','title','date','concept'].includes(s.motion)||!['static','push','pull'].includes(s.movement)||typeof s.label!=='string'||typeof s.reason!=='string'||typeof s.searchQuery!=='string'||(!s.mediaId&&s.motion==='none'))throw Error('Cena inválida ou mídia não autorizada.');
- seen.add(s.beatId);return {beatId:s.beatId,mediaId:s.mediaId,motion:s.motion,label:s.label.slice(0,180),movement:s.movement,reason:s.reason.slice(0,1000),searchQuery:s.searchQuery.slice(0,220)};});
+ if(typeof s.beatId!=='string'||!beats.some(b=>b.id===s.beatId)||seen.has(s.beatId)||!(s.mediaId===null||ids.has(s.mediaId))||!['none','title','date','concept','custom'].includes(s.motion)||!['static','push','pull'].includes(s.movement)||typeof s.label!=='string'||typeof s.reason!=='string'||typeof s.searchQuery!=='string'||(!s.mediaId&&s.motion==='none'))throw Error('Cena inválida ou mídia não autorizada.');
+ if(s.motion==='custom'&&(typeof s.motionBrief!=='string'||!s.motionBrief.trim()||s.motionBrief.length>3000))throw Error('Descreva o motion personalizado.');
+ seen.add(s.beatId);return {beatId:s.beatId,mediaId:s.mediaId,motion:s.motion,label:s.label.slice(0,180),movement:s.movement,reason:s.reason.slice(0,1000),searchQuery:s.searchQuery.slice(0,220),...(s.motion==='custom'?{motionBrief:s.motionBrief!.trim()}: {})};});
  return beats.map(b=>scenes.find(s=>s.beatId===b.id)!);
 }
 export function canAssemble(a:ChapterAudio,beats:SpeechBeat[]):boolean{return isApproved(a)&&beats.length>0&&(a.manual?audioPath(a.manual.src)&&a.manual.duration>0:beats.every(b=>!b.estimated&&audioPath(b.src)));}
