@@ -25,6 +25,7 @@ export interface StockResult {
   width?: number;
   height?: number;
   author?: string;
+  sourceUrl?: string;
   durationSeconds?: number;
 }
 
@@ -171,13 +172,14 @@ export function dedupeStockResults(results: StockResult[]): StockResult[] {
 }
 
 interface PexelsPhoto {
+  url?: string;
   width: number;
   height: number;
   photographer: string;
   src: { original: string; medium: string };
 }
 interface PexelsVideoFile { link: string; quality: string; width: number; height: number; file_type: string }
-interface PexelsVideo { image: string; user: { name: string }; video_files: PexelsVideoFile[] }
+interface PexelsVideo { url?: string; image: string; user: { name: string }; video_files: PexelsVideoFile[] }
 
 async function searchPexels(
   fetchImpl: FetchLike,
@@ -203,20 +205,21 @@ async function searchPexels(
         ?? video.video_files[0];
       return file ? {
         platform: 'pexels', kind: 'video', previewUrl: video.image, importUrl: file.link,
-        width: file.width, height: file.height, author: video.user?.name,
+        width: file.width, height: file.height, author: video.user?.name, sourceUrl: video.url,
       } : null;
     }).filter((result): result is StockResult => result !== null);
   }
   const body = await res.json() as { photos?: PexelsPhoto[] };
   return (body.photos ?? []).map((photo) => ({
     platform: 'pexels', kind: 'image', previewUrl: photo.src.medium, importUrl: photo.src.original,
-    width: photo.width, height: photo.height, author: photo.photographer,
+    width: photo.width, height: photo.height, author: photo.photographer, sourceUrl: photo.url,
   }));
 }
 
-interface PixabayImageHit { webformatURL: string; largeImageURL: string; imageWidth: number; imageHeight: number; user: string }
+interface PixabayImageHit { pageURL?: string; webformatURL: string; largeImageURL: string; imageWidth: number; imageHeight: number; user: string }
 interface PixabayVideoQuality { url: string; width: number; height: number }
 interface PixabayVideoHit {
+  pageURL?: string;
   videos: { large: PixabayVideoQuality; medium: PixabayVideoQuality; small: PixabayVideoQuality; tiny: PixabayVideoQuality };
   user: string;
 }
@@ -241,7 +244,7 @@ async function searchPixabay(
       const quality = hit.videos.medium ?? hit.videos.large;
       return {
         platform: 'pixabay', kind: 'video', previewUrl: hit.videos.tiny?.url ?? quality.url,
-        importUrl: quality.url, width: quality.width, height: quality.height, author: hit.user,
+        importUrl: quality.url, width: quality.width, height: quality.height, author: hit.user, sourceUrl: hit.pageURL,
       };
     });
   }
@@ -253,6 +256,7 @@ async function searchPixabay(
 }
 
 interface UnsplashPhoto {
+  links?: { html?: string };
   urls: { regular: string; full: string; small: string };
   width: number;
   height: number;
@@ -280,11 +284,12 @@ async function searchUnsplash(
   return (body.results ?? []).map((photo) => ({
     platform: 'unsplash', kind: 'image', previewUrl: photo.urls.small ?? photo.urls.regular,
     importUrl: photo.urls.full ?? photo.urls.regular, width: photo.width, height: photo.height,
-    author: photo.user?.name,
+    author: photo.user?.name, sourceUrl: photo.links?.html,
   }));
 }
 
 interface FreesoundHit {
+  url?: string;
   name: string;
   username: string;
   duration: number;
@@ -301,7 +306,7 @@ async function searchFreesound(
   const params = new URLSearchParams({
     query,
     page_size: String(limit),
-    fields: 'name,username,duration,previews',
+    fields: 'name,username,duration,previews,url',
     token: apiKey,
   });
   if (musicOnly) params.set('filter', 'tag:music');
@@ -312,7 +317,7 @@ async function searchFreesound(
     const mediaUrl = hit.previews?.['preview-hq-mp3'] ?? hit.previews?.['preview-lq-mp3'];
     return mediaUrl ? {
       platform: 'freesound', kind: 'audio', previewUrl: mediaUrl, importUrl: mediaUrl,
-      author: hit.username || hit.name, durationSeconds: hit.duration,
+      author: hit.username || hit.name, sourceUrl: hit.url, durationSeconds: hit.duration,
     } : null;
   }).filter((result): result is StockResult => result !== null);
 }

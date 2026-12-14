@@ -39,6 +39,7 @@ import { videoGenerationPlugin } from "./video.ts";
 import { e2bPlugin } from "./e2b.ts";
 import { subtitleExportPlugin } from "./subtitles.ts";
 import { generationProgressPlugin } from "./generation-jobs.ts";
+import { braveImagesPlugin } from "./brave-images.ts";
 import { stockSearchPlugin } from "./stock.ts";
 import { firecrawlPlugin } from "./firecrawl.ts";
 import { settingsPlugin } from "./settings.ts";
@@ -369,6 +370,7 @@ export function serverPlugins(options: { projectStoreHttp?: boolean } = {}): Plu
     }),
     generationProgressPlugin(),
     subtitleExportPlugin(),
+    braveImagesPlugin(() => getKey("BRAVE_SEARCH_API_KEY")),
     stockSearchPlugin({
       get pexelsApiKey() {
         return getKey("PEXELS_API_KEY");

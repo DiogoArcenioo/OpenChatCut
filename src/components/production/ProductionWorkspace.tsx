@@ -3,6 +3,7 @@ import { navigateTo } from '../../app/appShell';
 import { theme } from '../../theme';
 import { readScript, type ScriptProject } from '../scripts/scriptProjects';
 import { STAGES, canStart, chaptersOf, durationLabel, initialProduction, readProduction, replaceSource, saveProduction, selectedWords, sourceChanged, type Production } from './productionModel';
+import { ProductionMedia } from './ProductionMedia';
 import './production.css';
 const btn:CSSProperties={border:'1px solid '+theme.border,background:theme.panel,color:theme.text,borderRadius:7,padding:'9px 14px',cursor:'pointer'};
 const primary:CSSProperties={...btn,background:theme.accent,color:theme.bg};
@@ -39,7 +40,7 @@ function ProductionWorkspace({script,initial}:{script:ScriptProject;initial:Prod
       <div className="occ-production-stats">{[['Palavras',words],['Capítulos selecionados',p.selectedIds.length],['Narração estimada',durationLabel(words,p.wordsPerMinute)]].map(([label,value])=><div key={label} style={{background:theme.panel,borderColor:theme.border}}><small>{label}</small><b>{value}</b></div>)}</div>
       <div className="occ-production-columns">
         <section><h2>Etapas da produção</h2><div className="occ-production-progress" role="progressbar" aria-label="Etapas aprovadas" aria-valuemin={0} aria-valuemax={7} aria-valuenow={p.approved?1:0}><div style={{width:(p.approved?100/7:0)+'%',background:theme.accent}}/></div><small>{p.approved?1:0} de 7 etapas</small>
-          {STAGES.map((s,i)=><article className="occ-production-stage" key={s.id} style={{background:theme.panel,borderColor:theme.border}}><span className="occ-production-number">{i===0&&p.approved?'✓':String(i+1).padStart(2,'0')}</span><div><strong>{s.label}</strong><p>{s.detail}</p></div><small>{i===0?(p.approved?'Aprovado':'A revisar'):'Integração pendente'}</small></article>)}
+          {STAGES.map((s,i)=><article className="occ-production-stage" key={s.id} style={{background:theme.panel,borderColor:theme.border}}><span className="occ-production-number">{i===0&&p.approved?'✓':String(i+1).padStart(2,'0')}</span><div><strong>{s.label}</strong><p>{s.detail}</p></div><small>{i===0?(p.approved?'Aprovado':'A revisar'):s.id==='media'?'Pesquisa manual disponível':'Integração pendente'}</small></article>)}
         </section>
         <section><h2>Configuração da produção</h2><div className="occ-production-config" style={{background:theme.panel,borderColor:theme.border}}>
           <strong>Capítulos a produzir</strong><p>Selecione o vídeo inteiro ou apenas os trechos desejados.</p>
@@ -48,10 +49,11 @@ function ProductionWorkspace({script,initial}:{script:ScriptProject;initial:Prod
           <label className="occ-production-chapter"><input type="checkbox" checked={p.approved} disabled={busy||locked||!words} onChange={e=>void commit({...p,approved:e.target.checked})}/>Revisei e aprovo o roteiro selecionado.</label>
           <button style={btn} disabled={busy} onClick={()=>void commit(p)}>Salvar configuração</button>
         </div>
-        <div className="occ-production-notice">Nesta versão, a central organiza e salva a preparação. Narração, pesquisa e montagem ainda não executam automaticamente.</div>
+        <div className="occ-production-notice">Nesta versão, a central organiza e salva a preparação. Pesquisa manual disponível abaixo. Narração, busca automática e montagem ainda não executam automaticamente.</div>
         <div className="occ-production-controls">{p.status==='active'?<button style={btn} disabled={busy} onClick={()=>void commit({...p,status:'paused'})}>Pausar produção</button>:<button style={primary} disabled={busy||!canStart(p)||changed} onClick={()=>void commit({...p,status:'active'})}>{p.status==='paused'?'Retomar preparação':'Iniciar preparação'}</button>}<button style={btn} disabled={busy||p.status==='draft'} onClick={()=>{if(window.confirm('Reiniciar a preparação?'))void commit({...p,status:'draft',approved:false});}}>Reiniciar</button></div>
         </section>
       </div>
+      <ProductionMedia key={p.source.updatedAt} scriptId={script.id} chapters={chapters.filter(c=>p.selectedIds.includes(c.id))}/>
     </div>
   </main>;
 }
