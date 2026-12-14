@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useEffect } from 'react';
+import { GuidedHelp } from './help/GuidedHelp';
 import { theme } from '../theme';
 import { Icon } from './icons';
 import { ExportHistory } from './ExportHistory';
@@ -90,6 +91,7 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
       {/* right: undo · redo · shortcuts · history · layout · export · avatar */}
       <TopBarIconButton icon="undo" label={t('撤销')} onClick={() => invokeAction('undo', undefined, 'toolbar')} disabled={!canUndo} />
       <TopBarIconButton icon="redo" label={t('重做')} onClick={() => invokeAction('redo', undefined, 'toolbar')} disabled={!canRedo} />
+      <GuidedHelp screen="editor" label="?"/>
       <TopBarIconButton icon="keyboard" label={t('编辑快捷键')} onClick={() => invokeAction('keyboard-shortcuts', undefined, 'toolbar')} />
       <TopBarIconButton icon="plug" label={t('外部 Agent 接入 (MCP)')} onClick={() => setMcpOpen(true)} />
       <span id="cc-agent-change-log-slot" style={{ display: 'contents' }} />

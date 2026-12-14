@@ -1,6 +1,7 @@
+import { GuidedHelp } from '../help/GuidedHelp';
 import { ProfileManager } from '../profiles/EditingProfiles';
 import { ScriptProjects } from '../scripts/ScriptWorkspace';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import type { ProjectMeta } from '../../persist/projectStoreCoordinators';
 import { theme } from '../../theme';
 import { useT } from '../../i18n/locale';
@@ -178,14 +179,15 @@ function ProjectGrid({ props, model }: { props: DashboardProps; model: Dashboard
 }
 
 export function DashboardContent({ props, model }: { props: DashboardProps; model: DashboardModel }) {
+  const [section,setSection]=useState<'scripts'|'video'|'profiles'>('scripts');
   return (
     <main style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
       <div style={{ maxWidth: 1120, margin: '0 auto', padding: '28px 24px 80px' }}>
-        {model.modelSnapshot.loaded && model.modelSnapshot.choices.length === 0 && <ModelSetupCard onOpen={() => model.setDialog('settings', true)} />}
-        <ProfileManager />
-        <ScriptProjects />
-        <ProjectToolbar projects={props.projects} model={model} />
-        <ProjectGrid props={props} model={model} />
+        <div className="occ-stage-title"><h1 style={{fontSize:22,margin:0}}>Seu espaço de produção</h1><GuidedHelp screen="home" label="? Como começar"/></div>
+        <nav className="occ-workspace-nav" aria-label="Área de trabalho">{([['scripts','Roteiros e produções'],['video','Projetos de vídeo'],['profiles','Perfis de edição']] as const).map(([id,label])=><button key={id} aria-current={section===id?'page':undefined} onClick={()=>setSection(id)}>{label}</button>)}<button onClick={()=>model.setDialog('mcp',true)}>Conectar IA</button><button onClick={()=>model.setDialog('settings',true)}>Configurações</button><GuidedHelp screen={section}/></nav>
+        <div className="occ-dashboard-panel" hidden={section!=='scripts'}><ScriptProjects /></div>
+        <div className="occ-dashboard-panel" hidden={section!=='profiles'}><ProfileManager /></div>
+        <div className="occ-dashboard-panel" hidden={section!=='video'}>{model.modelSnapshot.loaded && model.modelSnapshot.choices.length === 0 && <ModelSetupCard onOpen={() => model.setDialog('settings', true)} />}<ProjectToolbar projects={props.projects} model={model} /><ProjectGrid props={props} model={model} /></div>
       </div>
     </main>
   );

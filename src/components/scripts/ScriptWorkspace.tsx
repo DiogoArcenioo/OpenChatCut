@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { GuidedHelp } from '../help/GuidedHelp';
 import { theme } from '../../theme';
 import { navigateTo } from '../../app/appShell';
 import { createScript, deleteScript, duplicateScript, listScripts, newBlock, narrationWords, readScript, saveScript, scriptMarkdown, type ScriptProject, type ScriptBlock } from './scriptProjects';
@@ -79,7 +80,7 @@ function ScriptEditor({initial}:{initial:ScriptProject}) {
   const words=narrationWords(project);const seconds=Math.round(words/145*60);
   const duration=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   return <main className="occ-script-workspace" style={{background:theme.bg,color:theme.text}} data-revision={revision}>
-    <header className="occ-script-bar"><button style={button} onClick={async()=>{try{await flush();navigateTo('#/');}catch{/* stay on page */}}}>← Projetos</button><strong>Editor de roteiros</strong><span role="status">{status}</span><button style={button} onClick={()=>void flush().catch(()=>undefined)}>Salvar</button><button style={{...button,background:theme.accent,color:theme.bg}} disabled={!narrationWords(project)} onClick={async()=>{try{await flush();navigateTo('#/production/'+current.current.id);}catch{/* preserve unsaved script */}}}>Produzir vídeo</button></header>
+    <header className="occ-script-bar"><button style={button} onClick={async()=>{try{await flush();navigateTo('#/');}catch{/* stay on page */}}}>← Projetos</button><strong>Editor de roteiros</strong><GuidedHelp screen="script"/><span role="status">{status}</span><button style={button} onClick={()=>void flush().catch(()=>undefined)}>Salvar</button><button style={{...button,background:theme.accent,color:theme.onAccent}} disabled={!narrationWords(project)} onClick={async()=>{try{await flush();navigateTo('#/production/'+current.current.id);}catch{/* preserve unsaved script */}}}>Produzir vídeo</button></header>
     <div className="occ-script-tools">
       <button style={button} disabled={!undo.current.length} onClick={()=>step(true)}>Desfazer</button><button style={button} disabled={!redo.current.length} onClick={()=>step(false)}>Refazer</button>
       <button style={button} onClick={()=>{if(active)updateBlock(active,{kind:'chapter'});else insert('chapter');}}>Título de capítulo</button>

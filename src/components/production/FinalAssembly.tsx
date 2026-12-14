@@ -3,7 +3,7 @@ import {createProject,listProjects,migrateProjectDoc} from '../../persist/projec
 import {kvGetFresh,kvSet} from '../../persist/sharedKv';
 import type {Production,Chapter} from './productionModel';
 import type {ChapterPlan} from './storyboardCore';
-import {canApproveReview,reviewFingerprint,technicalReview,type ReviewRecord} from './reviewCore';
+import {canApproveReview,technicalReview,type ReviewRecord} from './reviewCore';
 import {chapterAudio,loadNarration} from './narrationModel';
 import {loadMedia} from './productionMediaModel';
 import {availableMedia,planSignature} from './storyboardCore';
@@ -30,7 +30,7 @@ async function collect(p:Production,chapters:Chapter[]):Promise<Status[]>{
   return {chapter,reason:'Aprovado',ready:{chapterId:chapter.id,title:chapter.title,projectId:plan.projectId,revision,doc}};
  }));
 }
-export function FinalAssembly({production:p,chapters,disabled}:{production:Production;chapters:Chapter[];disabled:boolean}){
+export function FinalAssembly({production:p,chapters,disabled,active=true}:{production:Production;chapters:Chapter[];disabled:boolean;active?:boolean}){
  const [statuses,setStatuses]=useState<Status[]>([]),[versions,setVersions]=useState<FinalVersion[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const guard=useRef(false);const key='writing-final-versions:'+p.scriptId;
  async function run(build=false){if(guard.current)return;guard.current=true;setBusy(true);try{
@@ -41,7 +41,7 @@ export function FinalAssembly({production:p,chapters,disabled}:{production:Produ
    const next=[...saved,{projectId:project.id,createdAt:Date.now(),placements:result.placements}];await kvSet(key,next);setVersions(next);setMessage('Montagem criada. Abra o projeto para revisar e exportar.');
   }else setMessage('Situação dos capítulos atualizada.');
  }catch(e){setMessage(e instanceof Error?e.message:'Falha na montagem.');}finally{guard.current=false;setBusy(false);}}
- useEffect(()=>{setStatuses([]);void run();},[p.scriptId,p.updatedAt,chapters.map(c=>c.id).join('|')]);
+ useEffect(()=>{if(active){setStatuses([]);void run();}},[p.scriptId,p.updatedAt,chapters.map(c=>c.id).join('|'),active]);
  const open=(id:string)=>{window.location.hash='#/editor/'+id;window.location.reload();};
- return <section className="occ-director"><h2>Montagem final do documentário</h2><p>Reúne todos os capítulos selecionados na ordem do roteiro, como sequências editáveis. As edições originais não são modificadas. Cortes diretos por padrão; ajuste transições, abertura, encerramento e exportação no editor.</p><button disabled={busy||disabled} onClick={()=>void run()}>Atualizar situação dos capítulos</button><p>{statuses.filter(s=>s.ready).length} de {chapters.length} aprovados para montagem</p>{statuses.map(s=><article key={s.chapter.id} className="occ-director-scene"><strong>{s.chapter.title}</strong><small>{s.reason}</small></article>)}<button disabled={busy||disabled||!p.approved||!statuses.length||statuses.length!==chapters.length||statuses.some(s=>!s.ready)} onClick={()=>{if(confirm('Criar uma nova montagem independente?'))void run(true);}}>Montar documentário completo</button>{versions.slice().reverse().map(v=><article className="occ-director-scene" key={v.projectId}><strong>Montagem de {new Date(v.createdAt).toLocaleString('pt-BR')}</strong><small>{v.placements.length} capítulos · cópia independente</small><button disabled={busy} onClick={()=>open(v.projectId)}>Abrir edição final e exportar</button></article>)}<p role="status">{message}</p></section>;
+ return <section className="occ-director"><h2>Montagem final do documentário</h2><p>Reúna os capítulos aprovados. A montagem preserva as edições originais.</p><button disabled={busy||disabled} onClick={()=>void run()}>Atualizar situação dos capítulos</button><p>{statuses.filter(s=>s.ready).length} de {chapters.length} aprovados para montagem</p>{statuses.map(s=><article key={s.chapter.id} className="occ-director-scene"><strong>{s.chapter.title}</strong><small>{s.reason}</small></article>)}<button disabled={busy||disabled||!p.approved||!statuses.length||statuses.length!==chapters.length||statuses.some(s=>!s.ready)} onClick={()=>{if(confirm('Criar uma nova montagem independente?'))void run(true);}}>Montar documentário completo</button>{versions.slice().reverse().map(v=><article className="occ-director-scene" key={v.projectId}><strong>Montagem de {new Date(v.createdAt).toLocaleString('pt-BR')}</strong><small>{v.placements.length} capítulos · cópia independente</small><button disabled={busy} onClick={()=>open(v.projectId)}>Abrir edição final e exportar</button></article>)}<p role="status">{message}</p></section>;
 }
