@@ -7,9 +7,9 @@
 // here instead of guessing. Unset means the app's original Chinese.
 import { getKey } from './keystore.ts';
 
-export type UiLocale = 'zh' | 'en' | 'it' | 'ru' | 'ko' | 'th';
+export type UiLocale = 'zh' | 'en' | 'it' | 'ru' | 'ko' | 'th' | 'pt-br';
 
-const LOCALES: ReadonlySet<string> = new Set(['zh', 'en', 'it', 'ru', 'ko', 'th']);
+const LOCALES: ReadonlySet<string> = new Set(['zh', 'en', 'it', 'ru', 'ko', 'th', 'pt-br']);
 
 export function parseUiLocale(value: unknown): UiLocale | null {
   const tag = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -21,7 +21,8 @@ export function uiLocale(): UiLocale {
 }
 
 /** Pick the variant for the current interface language; Italian, Russian, Korean and Thai fall back to English when not provided. */
-export function localized<T>(variants: { zh: T; en: T; ru?: T; it?: T; ko?: T; th?: T }, locale: UiLocale = uiLocale()): T {
+export function localized<T>(variants: { zh: T; en: T; ru?: T; it?: T; ko?: T; th?: T; 'pt-br'?: T }, locale: UiLocale = uiLocale()): T {
+  if (locale === 'pt-br') return variants['pt-br'] ?? variants.en;
   if (locale === 'zh') return variants.zh;
   if (locale === 'ru') return variants.ru ?? variants.en;
   if (locale === 'it') return variants.it ?? variants.en;

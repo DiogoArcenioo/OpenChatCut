@@ -25,4 +25,13 @@ setLocale('ko');
 assert.equal(persistedLocale, 'ko');
 assert.equal(documentElement.lang, 'ko');
 
+setLocale('pt-br');
+assert.equal(persistedLocale, 'pt-br');
+assert.equal(documentElement.lang, 'pt-BR');
+const { ensureLocaleDict, t, localeLanguageName } = await import('./locale');
+await ensureLocaleDict('pt-br');
+assert.equal(t('新建轨道'), 'Nova faixa');
+assert.equal(t('撤销'), 'Desfazer');
+assert.equal(localeLanguageName('pt-br'), 'Brazilian Portuguese');
+
 console.log('locale.verify: persisted and changed locales update the document language');
