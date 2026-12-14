@@ -8,9 +8,13 @@ import type {ChapterAudio,NarrationState} from '../../src/components/production/
 import type {SavedMedia} from '../../src/components/production/productionMediaModel.ts';
 import {speechBeats,availableMedia,planSignature,validateScenes,canAssemble,type Scene} from '../../src/components/production/storyboardCore.ts';
 import {splitText} from '../../src/components/production/narrationCore.ts';
+import {inspectProductionMedia,visualRevision} from './production-vision.ts';
+import {validateVisualReview,type VisualReview} from '../../src/components/production/visualReview.ts';
 const identifier={type:'string' as const,pattern:'^[a-zA-Z0-9_-]{1,160}$'};
 const readHints={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
 export const PRODUCTION_TOOLS:Tool[]=[
+ {name:'inspect_chapter_media',description:'See actual pixels of an approved downloaded chapter image or up to six video frames. Use read_chapter_context to find IDs. Returns JPEG images in sample order and an inspection ID. No arbitrary paths or remote URLs.',inputSchema:{type:'object',properties:{scriptId:identifier,chapterId:identifier,mediaId:identifier,count:{type:'integer',minimum:1,maximum:6},seconds:{type:'array',minItems:1,maxItems:6,items:{type:'number',minimum:0}}},required:['scriptId','chapterId','mediaId'],additionalProperties:false},annotations:readHints},
+ {name:'submit_media_visual_review',description:'Record a visual assessment after inspect_chapter_media. Score relevance to narration and visual quality from 0 to 5. This is a model opinion, not user approval, license verification or factual identity verification.',inputSchema:{type:'object',properties:{scriptId:identifier,chapterId:identifier,mediaId:identifier,inspectionId:identifier,description:{type:'string',maxLength:1500},relevance:{type:'integer',minimum:0,maximum:5},quality:{type:'integer',minimum:0,maximum:5},verdict:{enum:['use','maybe','avoid']},issues:{type:'array',maxItems:12,items:{type:'string',maxLength:240}}},required:['scriptId','chapterId','mediaId','inspectionId','description','relevance','quality','verdict','issues'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}},
  {name:'list_script_projects',description:'List saved screenplay projects (not video projects). Use an unbound authenticated MCP transport.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:readHints},
  {name:'read_chapter_context',description:'Read selected chapter text, frame-aligned narration, editing profile, approved downloaded visual media metadata, and current storyboard revision. No pixel analysis. Use this before submitting a proposal.',inputSchema:{type:'object',properties:{scriptId:identifier,chapterId:identifier},required:['scriptId'],additionalProperties:false},annotations:readHints},
  {name:'submit_chapter_storyboard',description:'Save a validated draft proposal, not an approved storyboard or timeline edit. Use the contextToken returned by read_chapter_context. Exactly one scene per beat. User imports and approves the proposal in the production UI. Does not overwrite an existing timeline.',inputSchema:{type:'object',properties:{scriptId:identifier,chapterId:identifier,contextToken:{type:'string'},scenes:{type:'array',maxItems:250,items:{type:'object',properties:{beatId:{type:'string'},mediaId:{type:['string','null']},motion:{enum:['none','title','date','concept','custom']},label:{type:'string',maxLength:180},movement:{enum:['static','push','pull']},reason:{type:'string',maxLength:1000},searchQuery:{type:'string',maxLength:220},motionBrief:{type:'string',maxLength:3000}},required:['beatId','mediaId','motion','label','movement','reason','searchQuery'],additionalProperties:false}}},required:['scriptId','chapterId','contextToken','scenes'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}}
@@ -48,7 +52,32 @@ export async function callProductionTool(name:string,args:Record<string,unknown>
  if(name==='read_chapter_context'){
   const c=await context(reader,scriptId,args.chapterId===undefined?undefined:id(args.chapterId));
   if(!('signature' in c))return c;
-  const {signature,...safe}=c;void signature;return safe;
+  const {signature,...safe}=c;void signature;
+  const reviews=await read<Record<string,VisualReview>>(reader,'writing-visual-reviews:'+scriptId)??{};
+  return {...safe,visualReviews:c.media?.flatMap(m=>reviews[m.id]?.source===m.localSrc?[reviews[m.id]]:[])??[],reviewNotice:'Saved model assessments may be stale if file bytes were replaced. Reinspect before relying on them.'};
+ }
+ if(name==='inspect_chapter_media'||name==='submit_media_visual_review'){
+  const chapterId=id(args.chapterId),mediaId=id(args.mediaId);
+  const c=await context(reader,scriptId,chapterId);
+  const media=c.media?.find(m=>m.id===mediaId);if(!media)throw Error('Mídia não disponível neste capítulo.');
+  const key='writing-visual-inspection:'+scriptId+':'+mediaId;
+  if(name==='inspect_chapter_media'){
+   const result=await inspectProductionMedia(media,args.count===undefined?4:Number(args.count),args.seconds as number[]|undefined);
+   const inspectionId=randomUUID();
+   await withSerializedProjectStore(async store=>{await store.writeEntry(key,{inspectionId,chapterId,source:result.source,revision:result.revision,sampledSeconds:result.sampledSeconds,createdAt:Date.now()});});
+   return {...result,inspectionId};
+  }
+  const inspection=await read<{inspectionId:string;chapterId:string;source:string;revision:string;sampledSeconds:number[];createdAt:number}>(reader,key);
+  if(!inspection||inspection.inspectionId!==args.inspectionId||inspection.chapterId!==chapterId||inspection.source!==media.localSrc||Date.now()-inspection.createdAt>3600000||inspection.revision!==await visualRevision(media))throw Error('Inspeção ausente, expirada ou desatualizada. Inspecione novamente.');
+  const assessment=validateVisualReview(args);
+  return withSerializedProjectStore(async store=>{
+   const latest=await context(store,scriptId,chapterId);if(!latest.media?.some(m=>m.id===mediaId&&m.localSrc===inspection.source))throw Error('Mídia alterada.');
+   const review:VisualReview={mediaId,source:inspection.source,revision:inspection.revision,...assessment,sampledSeconds:inspection.sampledSeconds,createdAt:Date.now()};
+   const reviewKey='writing-visual-reviews:'+scriptId;
+   const prior=await read<Record<string,VisualReview>>(store,reviewKey)??{};
+   await store.writeEntry(reviewKey,{...prior,[mediaId]:review});
+   return {ok:true,review,approvedByUser:false};
+  });
  }
  if(name!=='submit_chapter_storyboard')throw Error('Ferramenta desconhecida.');
  const chapterId=id(args.chapterId);
