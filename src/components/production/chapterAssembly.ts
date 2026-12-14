@@ -3,10 +3,11 @@ import type {ChapterAudio} from './narrationModel';
 import type {SavedMedia} from './productionMediaModel';
 import type {EditingProfile} from '../profiles/profileModel';
 import {FPS,canAssemble,type ChapterPlan} from './storyboardModel';
+import {validateSoundPlan} from './soundCore';
 import {docFromTimeline} from '../../persist/projectStore';
 // Trusted authored motion; model outputs only text and enumerated parameters, never executable code.
 const MOTION_CODE='({item}) => { const f=useCurrentFrame(); const {durationInFrames:d}=useVideoConfig(); const a=Math.min(1,f/12,Math.max(0,(d-f)/10)); const y=interpolate(f,[0,18],[24,0],{extrapolateRight:"clamp"}); return <AbsoluteFill style={{justifyContent:"center",alignItems:"center",padding:100,background:item.props.overlay?"transparent":"#10151e"}}><div style={{opacity:a,transform:"translateY("+y+"px)",textAlign:"center",maxWidth:"85%",padding:"24px 48px",background:item.props.overlay?"rgba(10,15,22,.78)":"transparent",color:"#ffffff",fontFamily:"Geist, sans-serif",fontWeight:700,fontSize:item.props.variant==="date"?136:72}}><div style={{height:5,width:100,background:item.props.accent,margin:"0 auto 28px"}} />{item.props.text}</div></AbsoluteFill>; }';
-export function assembleChapter(plan:ChapterPlan,a:ChapterAudio,media:SavedMedia[],profile?:EditingProfile){
+export function assembleChapter(plan:ChapterPlan,a:ChapterAudio,media:SavedMedia[],profile?:EditingProfile,sounds:SavedMedia[]=[]){
  if(!plan.approved||!canAssemble(a,plan.beats))throw Error('Aprove o storyboard e a narração antes de montar.');
  const items:TimelineItem[]=[];const assets:MediaAsset[]=[];
  const id=()=>crypto.randomUUID();
@@ -33,6 +34,7 @@ export function assembleChapter(plan:ChapterPlan,a:ChapterAudio,media:SavedMedia
    if(label)items.push({id:id(),track:'V2',name:'Motion · '+label,kind:'motion-graphic',code:MOTION_CODE,props:{text:label,variant:scene.motion,accent,overlay:hasPicture},startFrame:b.start,durationInFrames:duration,width:1920,height:1080});
   }
  }
- const state:TimelineState={fps:FPS,width:1920,height:1080,items,assets,selectedId:null,trackOrder:['V2','V1','A1'],tracks:{V2:{kind:'video',name:'Motion graphics'},V1:{kind:'video',name:'Mídias reais'},A1:{kind:'audio',name:'Narração',role:'anchor'}},markers:plan.beats.map(b=>({id:id(),scope:'project',fromFrame:b.start,durationFrames:b.end-b.start,note:b.text+' | '+(plan.scenes.find(s=>s.beatId===b.id)?.reason??'')+(plan.scenes.find(s=>s.beatId===b.id)?.motion==='custom'?' | MOTION PENDENTE: '+plan.scenes.find(s=>s.beatId===b.id)?.motionBrief:''),color:'blue'}))};
+ if(plan.sound){const sound=validateSoundPlan(plan.sound.plan,plan.beats,sounds);for(const c of sound.cues){const m=sounds.find(x=>x.id===c.mediaId)!;addFile(m.localSrc!,'audio',m.title??m.query,c.startFrame,c.durationFrames,Math.floor(m.durationSeconds!*FPS),{track:c.role==='music'?'A2':c.role==='ambience'?'A3':'A4',srcInFrame:c.sourceFrame,volume:c.volume,fadeInFrames:c.fadeIn,fadeOutFrames:c.fadeOut});}}
+ const state:TimelineState={fps:FPS,width:1920,height:1080,items,assets,selectedId:null,trackOrder:['V2','V1','A1','A2','A3','A4'],tracks:{V2:{kind:'video',name:'Motion graphics'},V1:{kind:'video',name:'Mídias reais'},A1:{kind:'audio',name:'Narração',role:'anchor'},A2:{kind:'audio',name:'Trilha',role:'follower',audioRouting:{duckDepthDb:8}},A3:{kind:'audio',name:'Ambiência',role:'follower',audioRouting:{duckDepthDb:6}},A4:{kind:'audio',name:'SFX',role:'follower',audioRouting:{duckDepthDb:4}}},markers:plan.beats.map(b=>({id:id(),scope:'project',fromFrame:b.start,durationFrames:b.end-b.start,note:b.text+' | '+(plan.scenes.find(s=>s.beatId===b.id)?.reason??'')+(plan.scenes.find(s=>s.beatId===b.id)?.motion==='custom'?' | MOTION PENDENTE: '+plan.scenes.find(s=>s.beatId===b.id)?.motionBrief:''),color:'blue'}))};
  return docFromTimeline(state,'Capítulo');
 }

@@ -1,0 +1,2 @@
+# Direção sonora
+Importe áudios licenciados no capítulo ou use candidatos aprovados e baixados. Atualize o diretor e monte um storyboard. Em MCP não vinculado, leia read_chapter_context e envie submit_chapter_sound_plan. Importe e aprove o plano no storyboard e monte nova versão. A1 voz, A2 trilha, A3 ambiente, A4 efeitos. Ducking nativo, volume e fades; silêncio significa ausência de acompanhamento. Não há análise auditiva automática ou normalização LUFS nesta versão. Valide playback e ajuste no editor.

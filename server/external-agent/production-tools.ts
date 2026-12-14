@@ -10,9 +10,11 @@ import {speechBeats,availableMedia,planSignature,validateScenes,canAssemble,type
 import {splitText} from '../../src/components/production/narrationCore.ts';
 import {inspectProductionMedia,visualRevision} from './production-vision.ts';
 import {validateVisualReview,type VisualReview} from '../../src/components/production/visualReview.ts';
+import {soundAssets,soundSignature,validateSoundPlan} from '../../src/components/production/soundCore.ts';
 const identifier={type:'string' as const,pattern:'^[a-zA-Z0-9_-]{1,160}$'};
 const readHints={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
 export const PRODUCTION_TOOLS:Tool[]=[
+ {name:'submit_chapter_sound_plan',description:'Submit a draft sound design for user review. Read chapter context first; use soundToken and approved audio IDs. All times and fades are integer frames at 30fps. Music/ambience volume 0–0.3, SFX 0–0.5. Silence intervals mute accompaniment, never narration.',inputSchema:{type:'object',properties:{scriptId:identifier,chapterId:identifier,soundToken:{type:'string'},plan:{type:'object',properties:{notes:{type:'string'},cues:{type:'array',items:{type:'object',properties:{mediaId:identifier,role:{enum:['music','ambience','sfx']},startFrame:{type:'integer'},durationFrames:{type:'integer'},sourceFrame:{type:'integer'},volume:{type:'number'},fadeIn:{type:'integer'},fadeOut:{type:'integer'},reason:{type:'string'}},required:['mediaId','role','startFrame','durationFrames','sourceFrame','volume','fadeIn','fadeOut','reason']}},silences:{type:'array',items:{type:'object',properties:{startFrame:{type:'integer'},endFrame:{type:'integer'},reason:{type:'string'}},required:['startFrame','endFrame','reason']}}},required:['notes','cues','silences']}},required:['scriptId','chapterId','soundToken','plan']},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}},
  {name:'inspect_chapter_media',description:'See actual pixels of an approved downloaded chapter image or up to six video frames. Use read_chapter_context to find IDs. Returns JPEG images in sample order and an inspection ID. No arbitrary paths or remote URLs.',inputSchema:{type:'object',properties:{scriptId:identifier,chapterId:identifier,mediaId:identifier,count:{type:'integer',minimum:1,maximum:6},seconds:{type:'array',minItems:1,maxItems:6,items:{type:'number',minimum:0}}},required:['scriptId','chapterId','mediaId'],additionalProperties:false},annotations:readHints},
  {name:'submit_media_visual_review',description:'Record a visual assessment after inspect_chapter_media. Score relevance to narration and visual quality from 0 to 5. This is a model opinion, not user approval, license verification or factual identity verification.',inputSchema:{type:'object',properties:{scriptId:identifier,chapterId:identifier,mediaId:identifier,inspectionId:identifier,description:{type:'string',maxLength:1500},relevance:{type:'integer',minimum:0,maximum:5},quality:{type:'integer',minimum:0,maximum:5},verdict:{enum:['use','maybe','avoid']},issues:{type:'array',maxItems:12,items:{type:'string',maxLength:240}}},required:['scriptId','chapterId','mediaId','inspectionId','description','relevance','quality','verdict','issues'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false}},
  {name:'list_script_projects',description:'List saved screenplay projects (not video projects). Use an unbound authenticated MCP transport.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:readHints},
@@ -38,10 +40,11 @@ async function context(store:Reader,scriptId:string,chapterId?:string){
  const c=chapters.find(x=>x.id===chapterId);if(!c)throw Error('Capítulo não selecionado ou inexistente.');
  const n=await read<NarrationState>(store,'writing-narration:'+scriptId);
  const existing=n?.chapters[c.id];const a:ChapterAudio=existing?.sourceText===c.text?existing:{chapterId:c.id,sourceText:c.text,parts:splitText(c.text).map((text,i)=>({id:c.id+'-'+i,text,approved:false}))};
- const media=availableMedia(c,await read<SavedMedia[]>(store,'writing-media:'+scriptId)??[]);
+ const allMedia=await read<SavedMedia[]>(store,'writing-media:'+scriptId)??[];const media=availableMedia(c,allMedia);const audioAssets=soundAssets(c.id,allMedia);
  const beats=speechBeats(c,a,p.wordsPerMinute);if(!beats.length||beats.length>250)throw Error('Capítulo vazio ou acima de 250 frases; divida o texto.');
  const signature=planSignature(c,a,p,media);const contextToken=createHash('sha256').update(signature).digest('hex');
- return {scriptId,chapter:c,profile:p.profile, motionCreationMode:p.profile?.motionCreationMode??'creative',motionGuidance:'Library optional. Custom scenes require a motionBrief. Author actual Remotion code in the native editor after assembly; replace pending markers and preview before approval.',beats,media,signature,contextToken,readyToAssemble:canAssemble(a,beats),fps:30};
+ const audioSignature=soundSignature(beats,audioAssets,p.profile);const soundToken=createHash('sha256').update(audioSignature).digest('hex');
+ return {scriptId,chapter:c,audioAssets,soundToken,profile:p.profile, motionCreationMode:p.profile?.motionCreationMode??'creative',motionGuidance:'Library optional. Custom scenes require a motionBrief. Author actual Remotion code in the native editor after assembly; replace pending markers and preview before approval.',beats,media,signature,contextToken,readyToAssemble:canAssemble(a,beats),fps:30};
 }
 export async function callProductionTool(name:string,args:Record<string,unknown>){
  if(name==='list_script_projects'){
@@ -78,6 +81,16 @@ export async function callProductionTool(name:string,args:Record<string,unknown>
    await store.writeEntry(reviewKey,{...prior,[mediaId]:review});
    return {ok:true,review,approvedByUser:false};
   });
+ }
+ if(name==='submit_chapter_sound_plan'){
+ const chapterId=id(args.chapterId);
+ return withSerializedProjectStore(async store=>{
+ const c=await context(store,scriptId,chapterId);
+ if(!c.beats||!c.audioAssets||args.soundToken!==c.soundToken)throw Error('Contexto sonoro alterado. Leia novamente.');
+ const plan=validateSoundPlan(args.plan,c.beats,c.audioAssets);
+ await store.writeEntry('writing-sound-proposal:'+scriptId+':'+chapterId,{signature:soundSignature(c.beats,c.audioAssets,c.profile),plan});
+ return {ok:true,approved:false,cueCount:plan.cues.length,next:'Importar e aprovar plano sonoro na Central de Produção.'};
+ });
  }
  if(name!=='submit_chapter_storyboard')throw Error('Ferramenta desconhecida.');
  const chapterId=id(args.chapterId);

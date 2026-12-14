@@ -7,7 +7,8 @@ export type Motion='none'|'title'|'date'|'concept'|'custom';
 export type Movement='static'|'push'|'pull';
 export interface SpeechBeat {id:string;text:string;start:number;end:number;src?:string;estimated:boolean}
 export interface Scene {beatId:string;mediaId:string|null;motion:Motion;label:string;movement:Movement;reason:string;searchQuery:string;motionBrief?:string}
-export interface ChapterPlan {version:1;chapterId:string;signature:string;beats:SpeechBeat[];scenes:Scene[];origin:'ai'|'local';approved:boolean;projectId?:string;updatedAt:number}
+import type {SoundPlan} from './soundCore';
+export interface ChapterPlan {version:1;chapterId:string;signature:string;beats:SpeechBeat[];scenes:Scene[];origin:'ai'|'local';approved:boolean;projectId?:string;sound?:{signature:string;plan:SoundPlan};updatedAt:number}
 export function speechBeats(c:Chapter,a:ChapterAudio,wpm:number):SpeechBeat[]{
  if(a.manual&&audioPath(a.manual.src)&&Number.isFinite(a.manual.duration)&&a.manual.duration>0){
   const parts=splitText(c.text);const weights=parts.map(x=>Math.max(1,x.trim().split(/\s+/).length));const sum=weights.reduce((x,y)=>x+y,0);
