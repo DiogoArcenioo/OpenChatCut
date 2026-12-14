@@ -31,6 +31,7 @@ import { isolateVoicePlugin } from "./isolate-voice.ts";
 import { normalizeMediaPlugin } from "./normalize-media.ts";
 import { probeMediaPlugin } from "./probe-media.ts";
 import { imageGenerationPlugin } from "./image.ts";
+import { localNarrationPlugin } from "./local-narration.ts";
 import { voiceGenerationPlugin } from "./voice.ts";
 import { aiVoiceOptions, transcriptionOptions } from "./media-provider-config.ts";
 import { soundGenerationPlugin } from "./sound.ts";
@@ -87,6 +88,7 @@ export function serverPlugins(options: { projectStoreHttp?: boolean } = {}): Plu
     copilotAgentPlugin(),
     claudeCodeAgentPlugin(),
     settingsPlugin(),
+    localNarrationPlugin(),
     exportStagePlugin(),
     exportPlugin(),
     exportDestinationPlugin(),
