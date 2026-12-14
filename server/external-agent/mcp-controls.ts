@@ -1,6 +1,9 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
+import { PRODUCTION_TOOLS } from './production-tools.ts';
+
 export const MCP_CONTROL_TOOLS: Tool[] = [
+  ...PRODUCTION_TOOLS,
   {
     name: 'openchatcut_status',
     description: 'Show connected OpenChatCut editors, this transport session binding, and capability status.',

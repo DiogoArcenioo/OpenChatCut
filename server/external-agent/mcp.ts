@@ -30,6 +30,7 @@ import {
   validateBrowserBinding,
   type McpBindingSession,
 } from './mcp-binding.ts';
+import { callProductionTool, isProductionTool } from './production-tools.ts';
 import { MCP_CONTROL_TOOL_NAMES } from './mcp-controls.ts';
 import type { OfflineEditorBinding } from './offline-runtime.ts';
 import { createExternalProject, listExternalProjects } from './projects.ts';
@@ -106,6 +107,10 @@ async function callControlTool(
   args: Record<string, unknown>,
   baseUrl: string,
 ): Promise<unknown | undefined> {
+  if (isProductionTool(name)) {
+    if (boundProjectId(session)) throw new ExternalEditorCallError('rejected', 'Use a new unbound MCP session for production planning.');
+    return callProductionTool(name, args);
+  }
   if (name === 'openchatcut_status') return mcpStatus(session);
   if (name === 'list_projects') {
     const projects = await listExternalProjects(args.includeDeleted === true);

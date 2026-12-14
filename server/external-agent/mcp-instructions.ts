@@ -14,6 +14,7 @@ export function mcpServerInstructions(
       : exposureMode === 'progressive'
         ? 'This client negotiated progressive tool exposure. Call ToolSearch for list_edit_sessions and recover_edit_session before browser session recovery; tools/list_changed is sent when the visible set grows.'
         : 'This client uses the compatibility tool surface. All currently available tools are listed.',
+    'For screenplay production, use a new unbound transport: list_script_projects, read_chapter_context, submit_chapter_storyboard. Submit only a proposal; the user imports and approves it in the production screen. Then bind a new session to the assembled video project for custom motion graphics and timeline editing.',
     'Call begin_edit_session first, pass editSessionId to every editor tool, then call review_edit_session. Do not claim success until status is applied.',
     'Manual approval and visual/canvas inspection, generation, upload, network, preset, render, and export tools require opening the returned editorUrl.',
     'Offline review atomically commits the complete draft. A browser takeover or stored-project change makes the session stale with no partial edit.',
