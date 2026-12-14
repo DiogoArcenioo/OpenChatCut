@@ -3,6 +3,7 @@ import { navigateTo } from '../../app/appShell';
 import { theme } from '../../theme';
 import { readScript, type ScriptProject } from '../scripts/scriptProjects';
 import { STAGES, canStart, chaptersOf, durationLabel, initialProduction, readProduction, replaceSource, saveProduction, selectedWords, sourceChanged, type Production } from './productionModel';
+import { ProfileSelection } from '../profiles/EditingProfiles';
 import { ProductionMedia } from './ProductionMedia';
 import './production.css';
 const btn:CSSProperties={border:'1px solid '+theme.border,background:theme.panel,color:theme.text,borderRadius:7,padding:'9px 14px',cursor:'pointer'};
@@ -43,6 +44,7 @@ function ProductionWorkspace({script,initial}:{script:ScriptProject;initial:Prod
           {STAGES.map((s,i)=><article className="occ-production-stage" key={s.id} style={{background:theme.panel,borderColor:theme.border}}><span className="occ-production-number">{i===0&&p.approved?'✓':String(i+1).padStart(2,'0')}</span><div><strong>{s.label}</strong><p>{s.detail}</p></div><small>{i===0?(p.approved?'Aprovado':'A revisar'):s.id==='media'?'Pesquisa manual disponível':'Integração pendente'}</small></article>)}
         </section>
         <section><h2>Configuração da produção</h2><div className="occ-production-config" style={{background:theme.panel,borderColor:theme.border}}>
+          <ProfileSelection profile={p.profile} disabled={busy||locked} onApply={profile=>commit({...p,profile})}/>
           <strong>Capítulos a produzir</strong><p>Selecione o vídeo inteiro ou apenas os trechos desejados.</p>
           {chapters.map(c=><label className="occ-production-chapter" key={c.id}><input type="checkbox" checked={p.selectedIds.includes(c.id)} disabled={busy||locked||!c.words} onChange={e=>void commit({...p,approved:false,selectedIds:e.target.checked?[...p.selectedIds,c.id]:p.selectedIds.filter(id=>id!==c.id)})}/><span>{c.title}<small>{c.words} palavras · {durationLabel(c.words,p.wordsPerMinute)}</small></span></label>)}
           <label>Ritmo de narração <select value={p.wordsPerMinute} disabled={busy||locked} onChange={e=>void commit({...p,wordsPerMinute:Number(e.target.value)})}>{[110,125,145,160,180].map(n=><option key={n} value={n}>{n} palavras/min</option>)}</select></label>
