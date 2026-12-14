@@ -18,7 +18,7 @@ import type { ProjectMeta } from '../persist/projectStoreCoordinators';
 import { kvRemoteMode } from '../persist/sharedKv';
 import { projectStoreWriteCredential } from '../persist/projectStoreTransport';
 
-export type AppRoute = { name: 'dashboard' } | { name: 'editor'; id: string };
+export type AppRoute = { name: 'dashboard' } | { name: 'editor'; id: string } | { name: 'script'; id: string };
 
 interface LiveAgentStatus {
   readonly caps?: Record<string, boolean>;
@@ -41,6 +41,8 @@ export const emptyProjectDoc = (): ProjectDoc => docFromTimeline(emptyState());
 const seedDoc = async (): Promise<ProjectDoc> => docFromTimeline((await import('../editor/initial')).INITIAL);
 
 function parseHash(): AppRoute {
+  const script = window.location.hash.match(/^#\/script\/([a-zA-Z0-9_-]+)$/);
+  if (script) return { name: 'script', id: script[1]! };
   const match = window.location.hash.match(/^#\/editor\/(.+)$/);
   return match ? { name: 'editor', id: match[1] } : { name: 'dashboard' };
 }

@@ -1,4 +1,5 @@
 
+import { ScriptRoute } from './components/scripts/ScriptWorkspace';
 import { useT } from './i18n/locale';
 import {
   useAgentBackendSync,
@@ -18,6 +19,7 @@ export default function App() {
   useUiScaleShortcuts();
   const { projects, refresh } = useProjects();
 
+  if (route.name === 'script') return <ScriptRoute key={route.id} id={route.id} />;
   if (!projects) return <AppSplash text={t('加载中…')} />;
   if (route.name === 'editor') {
     return <EditorRoute route={route} projects={projects} refresh={refresh} />;
