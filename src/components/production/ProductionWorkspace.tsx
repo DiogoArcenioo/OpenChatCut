@@ -4,6 +4,7 @@ import { theme } from '../../theme';
 import { readScript, type ScriptProject } from '../scripts/scriptProjects';
 import { STAGES, canStart, chaptersOf, durationLabel, initialProduction, readProduction, replaceSource, saveProduction, selectedWords, sourceChanged, type Production } from './productionModel';
 import { ProfileSelection } from '../profiles/EditingProfiles';
+import { FinalAssembly } from './FinalAssembly';
 import { ChapterDirector } from './ChapterDirector';
 import { NarrationPanel } from './NarrationPanel';
 import { ProductionMedia } from './ProductionMedia';
@@ -59,6 +60,7 @@ function ProductionWorkspace({script,initial}:{script:ScriptProject;initial:Prod
       </div>
       <NarrationPanel key={'voice-'+p.source.updatedAt} scriptId={script.id} chapters={chapters.filter(c=>p.selectedIds.includes(c.id))}/>
       <ChapterDirector key={'director-'+p.source.updatedAt} production={p} chapters={chapters.filter(c=>p.selectedIds.includes(c.id))}/>
+      <FinalAssembly production={p} chapters={chapters.filter(c=>p.selectedIds.includes(c.id))} disabled={busy||changed}/>
       <ProductionMedia key={p.source.updatedAt} scriptId={script.id} chapters={chapters.filter(c=>p.selectedIds.includes(c.id))} profile={p.profile}/>
     </div>
   </main>;

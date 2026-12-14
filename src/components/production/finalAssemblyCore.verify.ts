@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {combineChapters} from './finalAssemblyCore';
+import type {ProjectDoc} from '../../editor/types';
+import {CURRENT_PROJECT_VERSION} from '../../../shared/project-version';
+const make=(id:string,n:number):ProjectDoc=>({version:CURRENT_PROJECT_VERSION,assets:[],mediaFolders:[],activeTimelineId:id,timelines:[{id,name:id,order:0,fps:30,width:1920,height:1080,selectedId:null,items:[{id:id+'-clip',kind:'solid',name:'cena',track:'V1',startFrame:0,durationInFrames:n}]}]});
+let i=0;const a=make('a',90),b=make('b',120);
+const input=[{chapterId:'a',title:'A',projectId:'pa',revision:'ra',doc:a},{chapterId:'b',title:'B',projectId:'pb',revision:'rb',doc:b}];
+const result=combineChapters(input,'Final',()=> 'final-'+(++i));
+assert.deepEqual(result.placements.map(p=>[p.startFrame,p.durationFrames]),[[0,90],[90,120]]);
+assert.equal(result.doc.timelines.length,3);assert.equal(result.doc.timelines[0]!.items[1]!.timelineId,'b');assert.equal(a.timelines[0]!.name,'a');
+assert.throws(()=>combineChapters([input[0]!,{...input[1]!,doc:a}],'Final'));
