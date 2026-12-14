@@ -5,6 +5,7 @@
 // (Including soft deletion, which can be restored and counted as a reference) Find out the reference set and delete it after confirmation.
 // Disk deletion goes through DELETE /upload (single segment security name on the server side); IDB media cache is cleared synchronously.
 // R2 cloud objects are deliberately not moved: local deletion is reversible (it can still be retrieved when returning to the source).
+import { kvGet, kvKeys } from './sharedKv';
 import { deleteMediaBlob } from './mediaBlobStore';
 import { listPacks } from '../plugins/store';
 import { listProjectDocIds, listProjects, loadProject, loadRawProject, purgeProject } from './projectStore';
@@ -55,6 +56,11 @@ export async function collectAllUploadRefs(excludeId?: string): Promise<Set<stri
     // (startingDocument also returns null for version > CURRENT), it's not broken at all. treated as zero reference
     // It will delete all the assets it is using, so it degenerates into scanning the path in the original bytes: it is better to keep more than to delete by mistake.
     for (const src of rawUploadSrcs(await loadRawProject(id))) refs.add(src);
+  }
+  // Writing projects own downloaded research media and narration independently of video timelines.
+  for (const key of await kvKeys()) {
+    if (!key.startsWith('writing-media:') && !key.startsWith('writing-narration:')) continue;
+    for (const src of rawUploadSrcs(await kvGet<unknown>(key))) refs.add(src);
   }
   for (const pack of await listPacks().catch(() => [])) {
     for (const url of Object.values(pack.cubeUrls ?? {})) {

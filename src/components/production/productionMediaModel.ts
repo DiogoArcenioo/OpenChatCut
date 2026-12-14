@@ -1,6 +1,6 @@
 import { kvGet,kvSet } from '../../persist/sharedKv';
 export interface Candidate {platform:string;kind:'image'|'video'|'audio';previewUrl:string;importUrl:string;sourceUrl?:string;author?:string;title?:string;width?:number;height?:number;durationSeconds?:number}
-export interface SavedMedia extends Candidate {id:string;chapterId:string;query:string;rightsNote:string;approved:boolean}
+export interface SavedMedia extends Candidate {id:string;chapterId:string;query:string;rightsNote:string;approved:boolean;localSrc?:string;downloadError?:string}
 export const PROVIDERS=[{id:'brave',label:'Brave Search',key:'BRAVE_SEARCH_API_KEY',kinds:['image']},{id:'pexels',label:'Pexels',key:'PEXELS_API_KEY',kinds:['image','video']},{id:'pixabay',label:'Pixabay',key:'PIXABAY_API_KEY',kinds:['image','video']},{id:'unsplash',label:'Unsplash',key:'UNSPLASH_ACCESS_KEY',kinds:['image']},{id:'freesound',label:'Freesound',key:'FREESOUND_API_KEY',kinds:['audio']}] as const;
 export function safeHttp(value:unknown):value is string{if(typeof value!=='string')return false;try{return ['http:','https:'].includes(new URL(value).protocol);}catch{return false;}}
 export function validCandidate(value:unknown):value is Candidate{if(!value||typeof value!=='object')return false;const v=value as Candidate;return PROVIDERS.some(p=>p.id===v.platform)&&['image','video','audio'].includes(v.kind)&&safeHttp(v.previewUrl)&&safeHttp(v.importUrl);}
