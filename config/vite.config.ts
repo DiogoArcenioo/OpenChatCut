@@ -142,6 +142,12 @@ export default defineConfig(({ mode }) => {
       warmup: {
         clientFiles: ['/src/main.tsx'],
       },
+      watch: {
+        // The local voice cloner (voice-service/) holds a Python venv (~33k
+        // files), ~6 GB of models and the WAV segments it writes while cloning.
+        // Watching it stalls the dev server, and none of it is frontend source.
+        ignored: ['**/voice-service/**', '**/.venv*/**'],
+      },
       fs: {
         // Worktrees may symlink node_modules to the primary checkout. Keep
         // imported runtime assets (for example ONNX Runtime WASM) readable.

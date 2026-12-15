@@ -104,13 +104,14 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
       <LocaleToggle />
       <TopBarIconButton icon="layoutPanel" label={t('切换面板布局')} onClick={() => invokeAction('toggle-layout', undefined, 'toolbar')} />
       <button onClick={() => invokeAction('open-export', undefined, 'toolbar')}
-        className="cc-tip cc-tip-r"
+        className="cc-tip cc-tip-r cc-export-cta"
         data-tip={exporting ? t('查看后台导出任务') : t('导出 MP4')}
         aria-label={exporting ? t('查看后台导出任务') : t('导出 MP4')}
-        style={{ minWidth: 58, height: 26, background: theme.accent, color: theme.onAccent, border: 'none', borderRadius: 2, padding: '0 8px', fontSize: 12, fontWeight: 600, cursor: 'pointer', marginLeft: 4 }}>
+        style={{ minWidth: 72, height: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, background: theme.accent, color: theme.onAccent, border: 'none', borderRadius: 7, padding: '0 12px', fontSize: 12, fontWeight: 650, letterSpacing: 0.1, cursor: 'pointer', marginLeft: 6 }}>
+        <Icon name="upload" size={13} strokeWidth={2.1} />
         {exporting ? t('{n} 个导出', { n: Math.max(1, exportJobCount) }) : t('导出')}
       </button>
-      <div title={t('账户')} style={{ width: 20, height: 20, borderRadius: '50%', marginLeft: 2, background: 'conic-gradient(from 210deg, #6d6cff, #ff5f9e, #ffb35f, #6d6cff)', flexShrink: 0 }} />
+      <div title={t('账户')} className="cc-account-chip" aria-hidden="true" />
       </div>
       {/* No fallback: a dialog that is still loading shows nothing, exactly as it
           did before it was opened — the same treatment the other overlays get. */}

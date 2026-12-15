@@ -1,5 +1,5 @@
 import { DESIGN_STYLE_PRESETS } from '../../editor/design-presets';
-import type { Locale } from '../../i18n/locale';
+import { localizedCatalogText, type Locale } from '../../i18n/locale';
 
 const PRESET_NAME_ZH: Record<string, string> = {
   'Terracotta Editorial': '陶土杂志风',
@@ -150,16 +150,20 @@ const GUIDE_ZH_BY_SOURCE = new Map(
 );
 
 export function localizeDesignPresetName(name: string, locale: Locale): string {
-  return locale === 'zh' ? (PRESET_NAME_ZH[name] ?? name) : name;
+  const zh = PRESET_NAME_ZH[name];
+  return zh ? localizedCatalogText(name, zh, locale) : name;
 }
 export function localizeDesignRole(role: string, locale: Locale): string {
-  return locale === 'zh' ? (ROLE_ZH[role] ?? role) : role;
+  const zh = ROLE_ZH[role];
+  return zh ? localizedCatalogText(role, zh, locale) : role;
 }
 
 export function localizeDesignFontRole(role: string, locale: Locale): string {
-  return locale === 'zh' ? (FONT_ROLE_ZH[role] ?? role) : role;
+  const zh = FONT_ROLE_ZH[role];
+  return zh ? localizedCatalogText(role, zh, locale) : role;
 }
 
 export function localizeDesignStyleGuide(guide: string, locale: Locale): string {
-  return locale === 'zh' ? (GUIDE_ZH_BY_SOURCE.get(guide) ?? guide) : guide;
+  const zh = GUIDE_ZH_BY_SOURCE.get(guide);
+  return zh ? localizedCatalogText(guide, zh, locale) : guide;
 }

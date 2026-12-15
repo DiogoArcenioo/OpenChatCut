@@ -7,6 +7,7 @@ import {
 import { resolveLlmProviderConfig } from '../llm-config';
 import { getKey, type KeyName } from '../keystore';
 import { copilotProviderForModel } from '../../shared/model-capabilities';
+import { isClaudeCodeEffort } from '../../shared/claude-code-agent';
 import { serverRunBackend, type ServerRunInput } from './executor';
 import type { ValidatedCreateInput } from './request';
 import { digestValue } from './store-values';
@@ -37,6 +38,11 @@ export function resolveRunExecution(
     : requestedModel || config.model || defaultModelForProvider(effectiveProvider);
   const openAiApiMode = resolveModelRequestPolicy(effectiveProvider, body.openAiApiMode).apiMode;
   const tools = resolveServerRunToolCatalog(input.tools, askOnly);
+  const requestedEffort = body.reasoningEffort;
+  const reasoningEffort = backend === 'claude-code'
+    ? (isClaudeCodeEffort(requestedEffort) ? requestedEffort : undefined)
+    : (backend === 'codex' || backend === 'copilot') && typeof requestedEffort === 'string'
+      && /^[A-Za-z0-9_-]{1,64}$/.test(requestedEffort) ? requestedEffort : undefined;
   return {
     messages: input.messages,
     backend,
@@ -44,9 +50,7 @@ export function resolveRunExecution(
     model: effectiveModel,
     ...((backend === 'codex' || backend === 'claude-code') && input.turnTimeoutMs !== undefined
       ? { turnTimeoutMs: input.turnTimeoutMs } : {}),
-    ...((backend === 'codex' || backend === 'copilot') && typeof body.reasoningEffort === 'string'
-      && /^[A-Za-z0-9_-]{1,64}$/.test(body.reasoningEffort)
-      ? { reasoningEffort: body.reasoningEffort } : {}),
+    ...(reasoningEffort ? { reasoningEffort } : {}),
     openAiApiMode,
     cacheMode: input.cacheMode,
     maxOutputTokens: input.maxOutputTokens,
@@ -80,7 +84,7 @@ export function runRequestDigests(
       provider: execution.provider,
       model: execution.model,
       ...(execution.turnTimeoutMs !== undefined ? { turnTimeoutMs: execution.turnTimeoutMs } : {}),
-      ...(execution.backend === 'copilot' || (execution.backend === 'codex' && execution.reasoningEffort)
+      ...(execution.backend === 'copilot' || ((execution.backend === 'codex' || execution.backend === 'claude-code') && execution.reasoningEffort)
         ? { backend: execution.backend, reasoningEffort: execution.reasoningEffort ?? null } : {}),
       ...(execution.backend === 'claude-code'
         ? { approvalMode: execution.approvalMode ?? null } : {}),

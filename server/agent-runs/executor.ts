@@ -337,7 +337,9 @@ async function executeRunTurns(
 
       }
       if (plan.backend === 'claude-code') {
-        return (await import('./claude-code-turn')).executeServerClaudeCodeTurn(subprocessTurnInput);
+        return (await import('./claude-code-turn')).executeServerClaudeCodeTurn({
+          ...subprocessTurnInput, reasoningEffort: input.reasoningEffort,
+        });
       }
       return (await import('./copilot-turn')).executeServerCopilotTurn({
         ...subprocessTurnInput,

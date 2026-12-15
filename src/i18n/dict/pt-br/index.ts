@@ -1,5 +1,8 @@
-// Tradução inicial PT-BR. Chaves originais preservadas; textos pendentes usam inglês.
+// Dicionário PT-BR. Chaves originais (chinês) preservadas; complete.ts cobre o restante da interface.
+import { PT_BR_COMPLETE } from './complete';
+
 export const PT_BR: Record<string, string> = {
+  ...PT_BR_COMPLETE,
   "切换界面语言": "Alterar idioma da interface",
   "返回工程列表": "Voltar aos projetos",
   "双击重命名": "Clique duas vezes para renomear",

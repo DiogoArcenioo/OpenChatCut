@@ -1,7 +1,7 @@
 import {kvGet,kvSet} from '../../persist/sharedKv';
 import type {Chapter} from './productionModel';
 export interface VoiceProfile {id:string;name:string;voiceId:string}
-export interface NarrationPart {id:string;text:string;src?:string;duration?:number;approved:boolean;voice?:string;generatedText?:string}
+export interface NarrationPart {id:string;text:string;src?:string;duration?:number;approved:boolean;voice?:string;generatedText?:string;/** Fidelidade ao texto (0–1) medida pelo Whisper no clonador local. */quality?:number}
 export interface ChapterAudio {chapterId:string;sourceText:string;parts:NarrationPart[];manual?:{src:string;duration:number;approved:boolean}}
 export interface NarrationState {voices:VoiceProfile[];voiceId:string;speed:number;pauseMs:number;pronunciations:string;chapters:Record<string,ChapterAudio>}
 export const emptyNarration=():NarrationState=>({voices:[],voiceId:'',speed:1,pauseMs:250,pronunciations:'',chapters:{}});

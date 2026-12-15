@@ -51,16 +51,19 @@ export interface SkinDef {
 }
 
 // Graphite = default skin (consistent with the look and feel before the skin-changing system was implemented).
+// "Studio Noir": neutral graphite panels framed by a near-black gutter (pro NLE
+// look) with a neon sky-blue → violet signature accent. The solid accent is the
+// gradient's midpoint; studio.css paints the full gradient and its glow.
 const GRAPHITE: SkinTokens = {
-  bg: '#101010', inset: '#141414', panel: '#181818', panelAlt: '#212121', hover: '#2c2c2c',
-  border: '#363636', borderLight: '#4a4a4a',
-  text: '#e2e2e2', textMuted: '#b0b0b0', textDim: '#808080', textStrong: '#ffffff',
-  accent: '#dc7036', accentDeep: '#c45c26', accentRgb: '220,112,54', onAccent: '#ffffff',
+  bg: '#0b0b0c', inset: '#121214', panel: '#19191b', panelAlt: '#222225', hover: '#2c2c30',
+  border: '#2c2c30', borderLight: '#424248',
+  text: '#e9e9ec', textMuted: '#b3b3ba', textDim: '#8a8a93', textStrong: '#ffffff',
+  accent: '#6b7cff', accentDeep: '#5a4fe0', accentRgb: '107,124,255', onAccent: '#ffffff',
   inkRgb: '255,255,255', shadowRgb: '0,0,0', colorScheme: 'dark',
-  gold: '#e6ac42', select: '#3b82f6', success: '#3fae6a', danger: '#e06c60',
-  tlTrack: '#25262b', tlSidePanel: '#202126',
-  trackVideo: '#3b4bd8', trackAudioA1: '#e8993f', trackAudioA2: '#3fae6a', trackCaption: '#b05bd3',
-  clipVideo: '#2d7fb5', clipAudio: '#2f9e5a', clipMg: '#c14d86', clipText: '#c8912f',
+  gold: '#e9c45c', select: '#38bdf8', success: '#3db57f', danger: '#ec6a5e',
+  tlTrack: '#141416', tlSidePanel: '#19191b',
+  trackVideo: '#4f74e0', trackAudioA1: '#e0973c', trackAudioA2: '#38a878', trackCaption: '#a46ad2',
+  clipVideo: '#3a6fbf', clipAudio: '#2c8a68', clipMg: '#a9527e', clipText: '#b5862f',
 };
 
 // Color source (the user named the GitHub theme, the value is the official color palette, MIT):

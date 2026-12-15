@@ -298,15 +298,13 @@ export function claudeCodeMcpConfig(
 }
 
 async function withTempMcpConfig<T>(
-  mcpUrl: string,
-  mcpToken: string,
-  approvalMode: 'manual' | 'auto' | undefined,
+  config: Record<string, unknown>,
   run: (path: string) => Promise<T>,
 ): Promise<T> {
   const dir = await mkdtemp(join(tmpdir(), 'occ-claude-code-'));
   const path = join(dir, `mcp-${randomUUID()}.json`);
-  await writeFile(path, JSON.stringify(claudeCodeMcpConfig(mcpUrl, mcpToken, approvalMode)), 'utf8');
   try {
+    await writeFile(path, JSON.stringify(config), 'utf8');
     return await run(path);
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
@@ -340,14 +338,16 @@ function killTurnTree(child: ChildProcess): void {
 export async function runClaudeCodeTurn(
   claudePath: string,
   request: ClaudeCodeTurnRequest,
-  mcpUrl: string,
+  mcpUrl: string | null,
   mcpToken: string,
   emit: (event: ClaudeCodeTurnStreamEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
   if (signal.aborted) return;
-  await withTempMcpConfig(mcpUrl, mcpToken, request.approvalMode, async (mcpConfigPath) => {
-    const systemPrompt = request.system ? `${RUNTIME_RULES}\n\n${request.system}` : RUNTIME_RULES;
+  const textOnly = mcpUrl === null;
+  const config = mcpUrl === null ? { mcpServers: {} } : claudeCodeMcpConfig(mcpUrl, mcpToken, request.approvalMode);
+  await withTempMcpConfig(config, async (mcpConfigPath) => {
+    const systemPrompt = textOnly ? request.system : [RUNTIME_RULES, request.system].filter(Boolean).join('\n\n');
     // The system prompt goes in a file, never on the command line. OpenChatCut's
     // agent system prompt runs to tens of KB, and Windows caps a command line at
     // ~32 KB total: passing it inline as --append-system-prompt overflows that
@@ -356,14 +356,17 @@ export async function runClaudeCodeTurn(
     // dir as the MCP config so the existing cleanup removes both.
     const systemPromptPath = join(dirname(mcpConfigPath), `system-${randomUUID()}.txt`);
     await writeFile(systemPromptPath, systemPrompt, 'utf8');
+    if (signal.aborted) return;
     const args = [
-      '-p', request.prompt,
+      '-p', ...(textOnly ? [] : [request.prompt]),
       '--output-format', 'stream-json',
       '--include-partial-messages',
       '--verbose',
       '--mcp-config', mcpConfigPath,
       '--strict-mcp-config',
-      '--allowedTools', ALLOWED_TOOLS,
+      ...(textOnly
+        ? ['--tools', '', '--no-session-persistence']
+        : ['--allowedTools', ALLOWED_TOOLS]),
       '--disallowedTools', DENIED_TOOLS,
       // Restricted mode ignores the user's own ~/.claude settings and hooks,
       // confines the file tools to the working directory and refuses
@@ -374,10 +377,11 @@ export async function runClaudeCodeTurn(
       // calls are denied instead of hanging.
       '--restricted',
       '--permission-prompts', 'none',
-      '--append-system-prompt-file', systemPromptPath,
+      textOnly ? '--system-prompt-file' : '--append-system-prompt-file', systemPromptPath,
     ];
     if (request.model) args.push('--model', request.model);
-    if (request.sessionId) args.push('--resume', request.sessionId);
+    if (request.reasoningEffort) args.push('--effort', request.reasoningEffort);
+    if (!textOnly && request.sessionId) args.push('--resume', request.sessionId);
     const command = claudeCodeCommand(claudePath, args);
     const child = spawn(command.executable, command.args, {
       env: childEnvironment(),
@@ -388,7 +392,7 @@ export async function runClaudeCodeTurn(
       cwd: dirname(mcpConfigPath),
       windowsHide: true,
       windowsVerbatimArguments: command.windowsVerbatimArguments,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [textOnly ? 'pipe' : 'ignore', 'pipe', 'pipe'],
     });
     const pendingTools = new Map<string, PendingToolUse>();
     let sawResult = false;
@@ -398,21 +402,26 @@ export async function runClaudeCodeTurn(
     // attached after the loop would then wait for an event that already fired.
     const { promise: exitPromise, resolve: resolveExit } = Promise.withResolvers<number | null>();
     child.once('exit', (code) => resolveExit(code));
-    const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    child.once('error', () => resolveExit(null));
+    const stdout = child.stdout!;
+    const stderr = child.stderr!;
+    const rl = createInterface({ input: stdout, crlfDelay: Infinity });
     const onAbort = () => {
       // Killing the child alone does not end the read below on Windows: command.ts
       // spawns a .cmd through cmd.exe, so the CLI is a grandchild that survives
       // child.kill() and keeps the stdout write end open, and no EOF ever arrives.
       // Stop this side of the pipes first so the loop terminates.
       rl.close();
-      child.stdout.destroy();
-      child.stderr.destroy();
+      stdout.destroy();
+      stderr.destroy();
       killTurnTree(child);
     };
     signal.addEventListener('abort', onAbort, { once: true });
-    child.stderr.on('data', (chunk: Buffer) => {
+    stderr.on('data', (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString('utf8')).slice(-4000);
     });
+    child.stdin?.on('error', () => undefined);
+    child.stdin?.end(request.prompt, 'utf8');
     try {
       for await (const rawLine of rl) {
         const line = rawLine.trim();
@@ -443,8 +452,8 @@ export async function runClaudeCodeTurn(
       rl.close();
       // Release this side of the pipes even when the turn ended normally: a live
       // grandchild would otherwise keep a readable handle in the event loop.
-      child.stdout.destroy();
-      child.stderr.destroy();
+      stdout.destroy();
+      stderr.destroy();
       if (!child.killed) child.kill();
     }
   });

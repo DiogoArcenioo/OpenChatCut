@@ -1,7 +1,10 @@
 import type {
   ClaudeCodeAgentModelsResponse,
   ClaudeCodeAgentStatus,
+  ClaudeCodeTurnRequest,
+  ClaudeCodeTurnStreamEvent,
 } from '../../../shared/claude-code-agent';
+import { consumeNdjson } from '../codex/client';
 
 async function responseError(response: Response): Promise<Error> {
   let message = '';
@@ -30,4 +33,24 @@ export function fetchClaudeCodeStatus(): Promise<ClaudeCodeAgentStatus> {
 
 export function fetchClaudeCodeModels(): Promise<ClaudeCodeAgentModelsResponse> {
   return requestJson<ClaudeCodeAgentModelsResponse>('/api/claude-code/models');
+}
+
+export async function runClaudeCodeWritingTurn(
+  request: ClaudeCodeTurnRequest,
+  onEvent: (event: ClaudeCodeTurnStreamEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await fetch('/api/claude-code/write', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+    signal,
+  });
+  if (!response.ok) throw await responseError(response);
+  if (!response.body) throw new Error('O Claude Code não retornou uma resposta.');
+  await consumeNdjson(
+    response.body,
+    (line) => JSON.parse(line) as ClaudeCodeTurnStreamEvent,
+    onEvent,
+  );
 }

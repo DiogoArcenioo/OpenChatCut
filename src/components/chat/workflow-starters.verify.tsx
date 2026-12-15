@@ -8,7 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { resolveModelCapabilities } from '../../../shared/model-capabilities';
-import type { AgentModelChoice, CodexReasoningOverride } from '../../agent/model-selection';
+import type { AgentModelChoice, ModelReasoningOverride } from '../../agent/model-selection';
 
 const localeModuleId = '\0workflow-picker-test-locale';
 const vite = await createServer({
@@ -36,14 +36,14 @@ let pickerMarkup = '';
 let pendingComposerMarkup = '';
 try {
   const { WorkflowPickerContent } = await vite.ssrLoadModule('/src/components/chat/WorkflowPickerContent.tsx');
-  const { CodexReasoningPicker } = await vite.ssrLoadModule('/src/components/chat/ComposerModelPicker.tsx');
+  const { ModelReasoningPicker } = await vite.ssrLoadModule('/src/components/ai/ModelReasoningPicker.tsx');
   const model: AgentModelChoice = {
     id: 'codex:test-model', backend: 'codex', provider: 'openai', providerLabel: 'OpenAI Codex', model: 'test-model',
     capabilities: resolveModelCapabilities({ backend: 'codex', provider: 'openai', modelId: 'test-model' }),
-    reasoningEffort: 'max', codexReasoningEfforts: ['low', 'high', 'max'],
+    reasoningEffort: 'max', reasoningEfforts: ['low', 'high', 'max'],
   };
-  const reasoningMarkup = (override?: CodexReasoningOverride, choice = model) =>
-    renderToStaticMarkup(createElement(CodexReasoningPicker, { model: choice, override, onChange: () => undefined }));
+  const reasoningMarkup = (override?: ModelReasoningOverride, choice = model) =>
+    renderToStaticMarkup(createElement(ModelReasoningPicker, { model: choice, override, onChange: () => undefined }));
   const inherited = reasoningMarkup();
   assert.match(inherited, /<option value="" selected="">沿用设置（max）<\/option>/);
   assert.deepEqual([...inherited.matchAll(/value="effort:([^"]+)"/g)].map((match) => match[1]), ['low', 'high', 'max']);
@@ -80,7 +80,7 @@ try {
     onSubmit: () => undefined,
     onStop: () => undefined,
     onEnhance: () => undefined,
-    onCodexReasoningOverrideChange: () => undefined,
+    onModelReasoningOverrideChange: () => undefined,
     enhancing: false,
     running: false,
     mode: 'agent',

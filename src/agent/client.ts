@@ -219,8 +219,10 @@ export async function generateAgentText(options: {
   prompt?: string;
   messages?: readonly unknown[];
   maxOutputTokens: number;
+  modelChoice?: AgentModelChoice;
+  signal?: AbortSignal;
 }): Promise<string> {
-  const choice = generationChoice();
+  const choice = options.modelChoice ?? generationChoice();
   const provider = choice?.provider ?? PROVIDER;
   const model = choice?.model ?? MODEL;
   const apiMode = choice?.openAiApiMode ?? OPENAI_API_MODE;
@@ -237,6 +239,7 @@ export async function generateAgentText(options: {
     system: options.system,
     maxOutputTokens,
     timeout: { totalMs: generationTimeoutMs(maxOutputTokens) },
+    abortSignal: options.signal,
     ...(providerOptions ? { providerOptions } : {}),
   };
   const normalized = options.messages ? normalizeLlmMessages(options.messages) : null;

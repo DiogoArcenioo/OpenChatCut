@@ -59,10 +59,11 @@ async function fetchDicts(locale: Locale): Promise<LocaleDicts> {
     return { ui: ko.KO, uiFallback: en.EN, data: koData.default, dataFallback: enData.default };
   }
   if (locale === 'pt-br') {
-    const [pt, en, enData] = await Promise.all([
-      import('./dict/pt-br'), import('./dict/en'), import('./dict/en/templates-data'),
+    const [pt, ptData, en, enData] = await Promise.all([
+      import('./dict/pt-br'), import('./dict/pt-br/templates-data'),
+      import('./dict/en'), import('./dict/en/templates-data'),
     ]);
-    return { ui: pt.PT_BR, uiFallback: en.EN, data: enData.default, dataFallback: EMPTY };
+    return { ui: pt.PT_BR, uiFallback: en.EN, data: ptData.default, dataFallback: enData.default };
   }
   if (locale === 'th') {
     // Thai falls back to English for any still-untranslated UI/data keys,

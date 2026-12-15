@@ -70,7 +70,12 @@ function sequence(events: readonly ClaudeCodeTurnStreamEvent[]): ServerClaudeCod
     { type: 'text-delta', delta: 'the clips.' },
     { type: 'done' },
   ]);
-  const outcome = await executeServerClaudeCodeTurn(input, deps);
+  const outcome = await executeServerClaudeCodeTurn({ ...input, reasoningEffort: 'high' }, {
+    runTurn: async (request, emit, signal) => {
+      assert.equal(request.reasoningEffort, 'high');
+      await deps.runTurn(request, emit, signal);
+    },
+  });
   assert.equal(outcome.text, 'I found the clips.', 'text is collected across deltas');
   assert.equal(outcome.continued, false, 'no tool calls means no continuation');
   assert.deepEqual(

@@ -58,7 +58,7 @@ export const TemplateCard = memo(function TemplateCard({
     >
       <div
         className="cc-template-add"
-        title={t('拖到时间线，或使用添加按钮：{name}', { name: template.name })}
+        title={t('拖到时间线，或使用添加按钮：{name}', { name: tData(template.name) })}
       >
         <div className="cc-template-thumb">
           {template.thumb ? (
@@ -108,8 +108,8 @@ export const TemplateCard = memo(function TemplateCard({
           event.stopPropagation();
           onAdd(template);
         }}
-        title={t('添加到时间线：{name}', { name: template.name })}
-        aria-label={t('添加到时间线：{name}', { name: template.name })}
+        title={t('添加到时间线：{name}', { name: tData(template.name) })}
+        aria-label={t('添加到时间线：{name}', { name: tData(template.name) })}
       >
         <Icon name="plus" size={14} />
       </button>

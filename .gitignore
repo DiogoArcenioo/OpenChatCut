@@ -107,3 +107,8 @@ public/whisper-cli/
 
 # Agent tooling local state (Command Code taste captures)
 .commandcode/
+
+# Clonador de voz local: modelos baixados e vozes do usuário (privadas)
+voice-service/models/
+voice-service/data/
+__pycache__/

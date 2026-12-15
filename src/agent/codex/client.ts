@@ -124,9 +124,10 @@ export function submitCodexToolResult(result: CodexToolResultRequest): Promise<v
 }
 
 
-async function consumeNdjson(
+export async function consumeNdjson<T>(
   body: ReadableStream<Uint8Array>,
-  onEvent: (event: CodexTurnStreamEvent) => void | Promise<void>,
+  parseEvent: (line: string) => T,
+  onEvent: (event: T) => void | Promise<void>,
 ): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -145,7 +146,7 @@ async function consumeNdjson(
         line += decoder.decode(segment, { stream: true });
         if (index === value.length) break;
         line += decoder.decode();
-        await onEvent(parseStreamLine(line.endsWith('\r') ? line.slice(0, -1) : line));
+        await onEvent(parseEvent(line.endsWith('\r') ? line.slice(0, -1) : line));
         line = '';
         lineBytes = 0;
         start = index + 1;
@@ -153,7 +154,7 @@ async function consumeNdjson(
     }
     line += decoder.decode();
     if (lineBytes > 0 || line.length > 0) {
-      await onEvent(parseStreamLine(line.endsWith('\r') ? line.slice(0, -1) : line));
+      await onEvent(parseEvent(line.endsWith('\r') ? line.slice(0, -1) : line));
     }
   } catch (error) {
     await reader.cancel(error).catch(() => undefined);
@@ -171,5 +172,5 @@ export async function runCodexTurn(
   const response = await fetch('/api/codex/turn', postJson(request, signal));
   if (!response.ok) throw await responseError(response);
   if (!response.body) throw new Error('Codex turn returned no response stream.');
-  await consumeNdjson(response.body, onEvent);
+  await consumeNdjson(response.body, parseStreamLine, onEvent);
 }

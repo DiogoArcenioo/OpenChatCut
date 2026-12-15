@@ -34,25 +34,26 @@ export interface AgentModelChoice {
   readonly provider: LlmProvider;
   readonly providerLabel: string;
   readonly model: string;
+  readonly displayName?: string;
   readonly requestModel?: string;
   readonly openAiApiMode?: OpenAiApiMode;
   readonly reasoningEffort?: string;
-  readonly codexReasoningEfforts?: readonly string[];
+  readonly reasoningEfforts?: readonly string[];
   readonly capabilities: ModelCapabilities;
 }
 
-export interface CodexReasoningOverride {
+export interface ModelReasoningOverride {
   readonly modelId: string;
   /** null uses the model default instead of the application setting. */
   readonly effort: string | null;
 }
 
-export function codexReasoningOverrideFor(
+export function modelReasoningOverrideFor(
   choice: AgentModelChoice | undefined,
-  override: CodexReasoningOverride | undefined,
+  override: ModelReasoningOverride | undefined,
 ): string | null | undefined {
-  if (choice?.backend !== 'codex' || override?.modelId !== choice.id) return undefined;
-  return override.effort === null || choice.codexReasoningEfforts?.includes(override.effort)
+  if (!choice?.reasoningEfforts?.length || override?.modelId !== choice.id) return undefined;
+  return override.effort === null || choice.reasoningEfforts.includes(override.effort)
     ? override.effort : undefined;
 }
 
@@ -158,7 +159,7 @@ function rebuildClaudeCodeChoices(): void {
     return;
   }
   const savedModel = claudeCodeSavedModel.trim();
-  const entries = claudeCodeDiscoveredModels.length > 0
+  const entries: readonly ClaudeCodeAgentModel[] = claudeCodeDiscoveredModels.length > 0
     ? claudeCodeDiscoveredModels
     : (savedModel ? [{ id: savedModel, label: savedModel, isDefault: false }] : []);
   claudeCodeModelChoices = entries.map((entry) => {
@@ -170,6 +171,8 @@ function rebuildClaudeCodeChoices(): void {
       provider: 'anthropic',
       providerLabel: 'Claude Code',
       model: entry.id,
+      displayName: entry.label,
+      reasoningEfforts: entry.reasoningEfforts,
       ...(requested ? { requestModel: entry.id } : {}),
       capabilities: modelCapabilities(identity),
     };
@@ -194,11 +197,12 @@ function rebuildCodexChoices(): void {
       provider: 'openai',
       providerLabel: 'OpenAI Codex',
       model: entry.id,
+      displayName: entry.label,
       ...(requested ? { requestModel: entry.id } : {}),
       reasoningEffort: efforts
         ? (efforts.includes(codexSavedReasoningEffort) ? codexSavedReasoningEffort : '')
         : selectedReasoningEffort(codexSavedReasoningEffort, capabilities),
-      codexReasoningEfforts: efforts,
+      reasoningEfforts: efforts,
       capabilities,
     };
   });
@@ -249,6 +253,7 @@ function rebuildCopilotChoices(): void {
         provider,
         providerLabel: 'GitHub Copilot',
         model: entry.id,
+        displayName: entry.label,
         ...(entry.id === copilotSavedModel ? { requestModel: entry.id } : {}),
         reasoningEffort: selectedReasoningEffort(copilotSavedReasoningEffort, capabilities),
         capabilities,

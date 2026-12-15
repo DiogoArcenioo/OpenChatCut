@@ -116,6 +116,14 @@ const codexExecution = resolveRunExecution({ backend: 'codex', reasoningEffort: 
 const codexDefault = resolveRunExecution({ backend: 'codex' }, validatedRequest, 'http://localhost:5199', false);
 assert.equal(codexExecution.reasoningEffort, 'max');
 assert.equal(codexDefault.reasoningEffort, undefined, 'omitting an effort leaves the Codex default in charge');
+const claudeDefault = resolveRunExecution({ backend: 'claude-code' }, validatedRequest, 'http://localhost:5199', false);
+const claudeThinking = resolveRunExecution({ backend: 'claude-code', reasoningEffort: 'xhigh' }, validatedRequest, 'http://localhost:5199', false);
+assert.equal(claudeThinking.reasoningEffort, 'xhigh');
+assert.equal(claudeDefault.reasoningEffort, undefined);
+assert.notEqual(
+  runRequestDigests(validatedRequest, claudeDefault, false, 'gen').requestShapeHash,
+  runRequestDigests(validatedRequest, claudeThinking, false, 'gen').requestShapeHash,
+);
 assert.ok(!('turnTimeoutMs' in codexDefault), 'existing requests have no deadline');
 for (const turnTimeoutMinutes of [0, -1, 1.5, '10', null, Number.MAX_SAFE_INTEGER]) {
   assert.throws(() => validateCreateInput({ ...validRequest, turnTimeoutMinutes }), /turnTimeoutMinutes/);

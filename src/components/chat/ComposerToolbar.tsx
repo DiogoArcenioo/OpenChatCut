@@ -2,17 +2,16 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useT } from '../../i18n/locale';
 import { theme } from '../../theme';
 import { Icon, type IconName } from '../icons';
+import { modelDisplayName, ModelProviderMark } from '../ai/ModelSelector';
+import type { AgentModelChoice } from '../../agent/model-selection';
 import type { ChatMode } from './ChatComposer';
-import codexPng from '../../../assets/vendor-icons/codex-color.png';
-import copilotSvg from '../../../assets/vendor-icons/copilot.svg?raw';
-import claudeSvg from '../../../assets/vendor-icons/claude-color.svg';
 
 export type ComposerPopover =
   | 'mode' | 'model' | 'skill' | 'settings' | 'assets' | 'templates' | 'more' | null;
 
 interface ToolbarProps {
   mode: ChatMode;
-  activeModel?: { providerLabel: string; model: string; backend: 'api' | 'codex' | 'copilot' | 'claude-code' };
+  activeModel?: AgentModelChoice;
   contextLabel: string;
   contextTitle: string;
   contextNearLimit: boolean;
@@ -67,28 +66,19 @@ export function ComposerToolbar({
         <button title={t('模式')} onClick={(event) => onTogglePop('mode', event.currentTarget)}
           className="cc-chat-mode-btn"
           style={{ height: 28, display: 'flex', alignItems: 'center', gap: 3, padding: '0 3px', border: 0, borderRadius: 6, background: pop === 'mode' ? theme.panelAlt : 'transparent', color: theme.text, cursor: 'pointer', fontSize: 12, flexShrink: 0 }}>
-          <Icon name="sparkles" size={15} /><span className="cc-chat-mode-label">{mode === 'agent' ? 'Agent' : 'Q&A'}</span><Icon name="chevronDown" size={11} />
+          <Icon name="sparkles" size={15} /><span className="cc-chat-mode-label">{mode === 'agent' ? t('代理') : t('问答')}</span><Icon name="chevronDown" size={11} />
         </button>
         <button type="button" className="cc-chat-model-btn"
           disabled={running}
+          aria-haspopup="dialog"
+          aria-expanded={pop === 'model'}
           title={activeModel
             ? `${t('当前模型：{name}', { name: `${activeModel.providerLabel} · ${activeModel.model}` })} · ${contextTitle}`
             : t('选择模型')}
           onClick={(event) => onTogglePop('model', event.currentTarget)}
           style={{ height: 28, minWidth: 0, maxWidth: 196, display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', border: 0, borderRadius: 4, background: pop === 'model' ? theme.panel : 'transparent', color: contextNearLimit ? theme.gold : theme.textDim, cursor: running ? 'default' : 'pointer', fontSize: 11, flexShrink: 1 }}>
-          {activeModel?.backend === 'codex' || activeModel?.backend === 'claude-code' ? (
-            <img
-              src={activeModel.backend === 'codex' ? codexPng : claudeSvg}
-              alt="" aria-hidden style={{ width: 15, height: 15, borderRadius: 4, objectFit: 'contain', flex: '0 0 auto' }}
-            />
-          ) : activeModel?.backend === 'copilot' ? (
-            // Static codebase asset, non-user input — inlined so it inherits currentColor.
-            <span aria-hidden dangerouslySetInnerHTML={{ __html: copilotSvg }}
-              style={{ width: 15, height: 15, fontSize: 15, flex: '0 0 auto', display: 'inline-flex' }} />
-          ) : (
-            <Icon name="cloud" size={13} />
-          )}
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeModel?.model ?? t('模型')}</span>
+          {activeModel ? <ModelProviderMark choice={activeModel} size={15}/> : <Icon name="cloud" size={13}/>}
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeModel ? modelDisplayName(activeModel) : t('模型')}</span>
           {contextLabel && <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', fontSize: 10 }}>{contextLabel}</span>}
           <Icon name="chevronDown" size={10} />
         </button>

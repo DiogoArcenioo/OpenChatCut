@@ -210,7 +210,7 @@ function valueAfter(flag) {
   return i === -1 ? undefined : args[i + 1];
 }
 if (!has('--strict-mcp-config')) process.exit(61);
-if (!has('--allowedTools') || valueAfter('--allowedTools') !== 'mcp__openchatcut-builtin__*') process.exit(62);
+if (!has('--system-prompt-file') && valueAfter('--allowedTools') !== 'mcp__openchatcut-builtin__*') process.exit(62);
 // The turn must run sandboxed: restricted mode + deny list + fail-closed prompts.
 // bypassPermissions is refused by --restricted (2.1.263) and must never come back.
 if (has('--permission-mode')) process.exit(63);
@@ -235,6 +235,21 @@ const mcpConfigPath = valueAfter('--mcp-config');
 if (!mcpConfigPath || !existsSync(mcpConfigPath)) process.exit(70);
 const mcpServers = JSON.parse(readFileSync(mcpConfigPath, 'utf8')).mcpServers ?? {};
 const serverNames = Object.keys(mcpServers);
+if (has('--system-prompt-file')) {
+  if (serverNames.length || !has('--strict-mcp-config') || valueAfter('--tools') !== '' || has('--allowedTools')) process.exit(80);
+  if (!has('--no-session-persistence') || has('--resume')) process.exit(81);
+  if (valueAfter('--effort') !== 'xhigh') process.exit(85);
+  if (args[args.indexOf('-p') + 1] !== '--output-format') process.exit(82);
+  if (readFileSync(valueAfter('--system-prompt-file'), 'utf8') !== 'Script writing only') process.exit(83);
+  const text = readFileSync(0, 'utf8');
+  if (text.length !== 60_000 || !text.startsWith('Narração' + String.fromCharCode(10))) {
+    console.error('Unexpected stdin:', text.length, JSON.stringify(text.slice(0, 12)));
+    process.exit(84);
+  }
+  console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'sugestão' }] } }));
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'sugestão', is_error: false }));
+  process.exit(0);
+}
 if (serverNames.length !== 1) process.exit(71);
 if (serverNames[0] === 'openchatcut') process.exit(72);
 if (!valueAfter('--allowedTools').includes(serverNames[0])) process.exit(73);
@@ -288,6 +303,22 @@ if (process.platform === 'win32') {
 }
 
 try {
+  {
+    const events: ClaudeCodeTurnStreamEvent[] = [];
+    await runClaudeCodeTurn(
+      shimPath,
+      {
+        requestId: 'writing', system: 'Script writing only', projectId: 'roteiro',
+        reasoningEffort: 'xhigh',
+        prompt: ('Narração' + String.fromCharCode(10)).padEnd(60_000, 'x'), sessionId: 'must-not-resume',
+      },
+      null, '', (event) => events.push(event), AbortSignal.timeout(10_000),
+    );
+    assert.deepEqual(events, [
+      { type: 'text-delta', delta: 'sugestão', startsMessage: true },
+      { type: 'done' },
+    ], 'writing passes long UTF-8 prompts via stdin and exposes no project or CLI tools');
+  }
   const previousSearch = process.env.ENABLE_TOOL_SEARCH;
   try {
     for (const value of ['false', 'auto:5', 'true']) {

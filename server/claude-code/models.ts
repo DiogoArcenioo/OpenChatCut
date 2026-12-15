@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
-import type { ClaudeCodeAgentModel, ClaudeCodeAgentModelsResponse } from '../../shared/claude-code-agent.ts';
+import { isClaudeCodeEffort, type ClaudeCodeAgentModel, type ClaudeCodeAgentModelsResponse, type ClaudeCodeEffort } from '../../shared/claude-code-agent.ts';
 import { claudeCodeCommand } from './command.ts';
 import { childEnvironment } from './turn-runner.ts';
 
@@ -63,10 +63,15 @@ export function parseClaudeCodeModels(response: unknown): ClaudeCodeAgentModel[]
   let defaultId = '';
   let defaultHint = '';
   const labels = new Map<string, string>();
+  const effortsByModel = new Map<string, readonly ClaudeCodeEffort[]>();
   for (const raw of listed) {
     const entry = record(raw);
     const id = text(entry?.resolvedModel);
     if (!entry || !id) continue;
+    if (entry.supportsEffort === true && Array.isArray(entry.supportedEffortLevels)) {
+      const efforts = [...new Set(entry.supportedEffortLevels.filter(isClaudeCodeEffort))];
+      if (efforts.length > 0) effortsByModel.set(id, efforts);
+    }
     if (text(entry.value) === 'default') {
       defaultId ||= id;
       // "Opus 5.5 · Best for everyday, complex tasks" names the model when no
@@ -81,11 +86,10 @@ export function parseClaudeCodeModels(response: unknown): ClaudeCodeAgentModel[]
 
   const ids = [...labels.keys()];
   const first = defaultId || ids[0];
-  return [first, ...ids.filter((id) => id !== first)].map((id) => ({
-    id,
-    label: labels.get(id) ?? id,
-    isDefault: id === first,
-  }));
+  return [first, ...ids.filter((id) => id !== first)].map((id) => {
+    const reasoningEfforts = effortsByModel.get(id);
+    return { id, label: labels.get(id) ?? id, isDefault: id === first, ...(reasoningEfforts ? { reasoningEfforts } : {}) };
+  });
 }
 
 /** Asks one CLI process for its models. Rejects on timeout, exit or a bad answer. */

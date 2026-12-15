@@ -81,8 +81,8 @@ export function DashboardTitlebarContent({ model }: { model: DashboardModel }) {
 function ProjectToolbar({ projects, model }: { projects: ProjectMeta[]; model: DashboardModel }) {
   const t = useT();
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-      <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>{t('工程')}</h1>
+    <div className="occ-section-head" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+      <h2 className="occ-section-title">{t('工程')}</h2>
       {model.transfer.note && <span style={{ color: theme.textDim, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{model.transfer.note}</span>}
       <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
         <ProjectSearch value={model.query} onChange={model.setQuery} />
@@ -143,13 +143,13 @@ function ProjectActions({ project, props, model }: { project: ProjectMeta; props
 function ProjectCard({ project, props, model }: { project: ProjectMeta; props: DashboardProps; model: DashboardModel }) {
   const t = useT();
   return (
-    <div style={card}>
-      <button onClick={() => props.onOpen(project.id)} style={thumb} title={t('打开 {name}', { name: project.name })}>
+    <div style={card} className="occ-project-card">
+      <button onClick={() => props.onOpen(project.id)} style={thumb} className="occ-project-thumb" title={t('打开 {name}', { name: project.name })}>
         {model.thumbs[project.id]
           ? <img src={model.thumbs[project.id]} alt="" draggable={false} loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
           : <span style={{ color: theme.borderLight, display: 'inline-flex' }}><Icon name="play" size={26} /></span>}
       </button>
-      <div style={{ padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ padding: '11px 13px 10px', display: 'flex', flexDirection: 'column', gap: 5 }}>
         <ProjectName project={project} model={model} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 11, color: theme.textDim, fontVariantNumeric: 'tabular-nums' }}>{relativeProjectTime(project.updatedAt, t)}</span>
@@ -165,9 +165,9 @@ function ProjectGrid({ props, model }: { props: DashboardProps; model: Dashboard
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(232px, 1fr))', alignItems: 'start', gap: 16 }}>
-        <button onClick={props.onNew} style={newCard} title={t('新建工程')}>
-          <span style={{ fontSize: 30, color: theme.textDim, lineHeight: 1 }}>＋</span>
-          <span style={{ fontSize: 13, color: theme.textDim }}>{t('新建工程')}</span>
+        <button onClick={props.onNew} style={newCard} className="occ-new-tile" title={t('新建工程')}>
+          <span className="occ-new-tile-icon"><Icon name="plus" size={18} /></span>
+          <span style={{ fontSize: 13, fontWeight: 550 }}>{t('新建工程')}</span>
         </button>
         {model.visibleProjects.map((project) => <ProjectCard key={project.id} project={project} props={props} model={model} />)}
       </div>
@@ -178,16 +178,61 @@ function ProjectGrid({ props, model }: { props: DashboardProps; model: Dashboard
   );
 }
 
+const HOME_SECTIONS = [
+  { id: 'scripts', label: 'Roteiros e produções', hint: 'Escreva e produza', icon: 'pencil' },
+  { id: 'video', label: 'Projetos de vídeo', hint: 'Edite na timeline', icon: 'film' },
+  { id: 'profiles', label: 'Perfis de edição', hint: 'Estilo por canal', icon: 'palette' },
+] as const;
+
+const HOME_HEADLINES: Record<typeof HOME_SECTIONS[number]['id'], { kicker: string; title: string; text: string }> = {
+  scripts: { kicker: 'Sala de roteiro', title: 'Do roteiro ao corte final', text: 'Escreva, aprove os capítulos e envie para a central de produção.' },
+  video: { kicker: 'Ilha de edição', title: 'Projetos de vídeo', text: 'Abra um projeto na timeline ou comece um novo do zero.' },
+  profiles: { kicker: 'Identidade visual', title: 'Perfis de edição', text: 'Defina ritmo, tipografia, trilha e motion de cada canal.' },
+};
+
 export function DashboardContent({ props, model }: { props: DashboardProps; model: DashboardModel }) {
   const [section,setSection]=useState<'scripts'|'video'|'profiles'>('scripts');
+  const headline = HOME_HEADLINES[section];
   return (
-    <main style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-      <div style={{ maxWidth: 1120, margin: '0 auto', padding: '28px 24px 80px' }}>
-        <div className="occ-stage-title"><h1 style={{fontSize:22,margin:0}}>Seu espaço de produção</h1><GuidedHelp screen="home" label="? Como começar"/></div>
-        <nav className="occ-workspace-nav" aria-label="Área de trabalho">{([['scripts','Roteiros e produções'],['video','Projetos de vídeo'],['profiles','Perfis de edição']] as const).map(([id,label])=><button key={id} aria-current={section===id?'page':undefined} onClick={()=>setSection(id)}>{label}</button>)}<button onClick={()=>model.setDialog('mcp',true)}>Conectar IA</button><button onClick={()=>model.setDialog('settings',true)}>Configurações</button><GuidedHelp screen={section}/></nav>
-        <div className="occ-dashboard-panel" hidden={section!=='scripts'}><ScriptProjects /></div>
-        <div className="occ-dashboard-panel" hidden={section!=='profiles'}><ProfileManager /></div>
-        <div className="occ-dashboard-panel" hidden={section!=='video'}>{model.modelSnapshot.loaded && model.modelSnapshot.choices.length === 0 && <ModelSetupCard onOpen={() => model.setDialog('settings', true)} />}<ProjectToolbar projects={props.projects} model={model} /><ProjectGrid props={props} model={model} /></div>
+    <main className="occ-home">
+      <aside className="occ-home-rail">
+        <nav className="occ-home-nav" aria-label="Área de trabalho">
+          <span className="occ-home-nav-label">Espaço de trabalho</span>
+          {HOME_SECTIONS.map(({ id, label, hint, icon }) => (
+            <button key={id} type="button" aria-current={section===id?'page':undefined} onClick={()=>setSection(id)}>
+              <span className="occ-home-nav-icon"><Icon name={icon} size={15} /></span>
+              <span className="occ-home-nav-text"><b>{label}</b><small>{hint}</small></span>
+            </button>
+          ))}
+          <span className="occ-home-nav-label">Estúdio</span>
+          <button type="button" onClick={()=>model.setDialog('mcp',true)}>
+            <span className="occ-home-nav-icon"><Icon name="plug" size={15} /></span>
+            <span className="occ-home-nav-text"><b>Conectar IA</b><small>Agentes externos via MCP</small></span>
+          </button>
+          <button type="button" onClick={()=>model.setDialog('settings',true)}>
+            <span className="occ-home-nav-icon"><Icon name="sliders" size={15} /></span>
+            <span className="occ-home-nav-text"><b>Configurações</b><small>Modelos e chaves</small></span>
+          </button>
+        </nav>
+        <div className="occ-home-rail-help">
+          <span>Primeira vez aqui?</span>
+          <GuidedHelp screen="home" label="Como começar"/>
+        </div>
+      </aside>
+      <div className="occ-home-main">
+        <div className="occ-home-inner">
+          <header className="occ-home-hero">
+            <div>
+              <span className="occ-kicker">{headline.kicker}</span>
+              <h1>{headline.title}</h1>
+              <p>{headline.text}</p>
+            </div>
+            <GuidedHelp screen={section} label="Tutorial desta área"/>
+          </header>
+          <div className="occ-dashboard-panel" hidden={section!=='scripts'}><ScriptProjects /></div>
+          <div className="occ-dashboard-panel" hidden={section!=='profiles'}><ProfileManager /></div>
+          <div className="occ-dashboard-panel" hidden={section!=='video'}>{model.modelSnapshot.loaded && model.modelSnapshot.choices.length === 0 && <ModelSetupCard onOpen={() => model.setDialog('settings', true)} />}<ProjectToolbar projects={props.projects} model={model} /><ProjectGrid props={props} model={model} /></div>
+        </div>
       </div>
     </main>
   );

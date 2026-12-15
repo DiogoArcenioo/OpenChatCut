@@ -16,6 +16,14 @@ export interface ClaudeCodeAgentModel {
   readonly id: string;
   readonly label: string;
   readonly isDefault: boolean;
+  readonly reasoningEfforts?: readonly ClaudeCodeEffort[];
+}
+
+const CLAUDE_CODE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type ClaudeCodeEffort = typeof CLAUDE_CODE_EFFORTS[number];
+
+export function isClaudeCodeEffort(value: unknown): value is ClaudeCodeEffort {
+  return CLAUDE_CODE_EFFORTS.some((effort) => effort === value);
 }
 
 export interface ClaudeCodeAgentModelsResponse {
@@ -29,6 +37,7 @@ export interface ClaudeCodeTurnRequest {
   readonly prompt: string;
   readonly projectId: string;
   readonly model?: string;
+  readonly reasoningEffort?: ClaudeCodeEffort;
   readonly sessionId?: string;
   /**
    * The composer's auto-apply (YOLO) state for this run. Declared to the

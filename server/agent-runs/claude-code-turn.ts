@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai';
 import { runServerClaudeCodeTurn } from '../plugins/claude-code-agent';
-import type { ClaudeCodeTurnRequest, ClaudeCodeTurnStreamEvent } from '../../shared/claude-code-agent';
+import { isClaudeCodeEffort, type ClaudeCodeTurnRequest, type ClaudeCodeTurnStreamEvent } from '../../shared/claude-code-agent';
 import {
   estimateTextTokens,
   prepareContext,
@@ -33,6 +33,7 @@ export interface ServerClaudeCodeTurnInput {
   readonly instructions: string;
   readonly schemas: readonly AgentToolSchema[];
   readonly model: string;
+  readonly reasoningEffort?: string | null;
   readonly askOnly: boolean;
   readonly projectId: string;
   readonly maxInputTokens: number;
@@ -307,6 +308,7 @@ export async function executeServerClaudeCodeTurn(
         model: input.model,
         ...(input.approvalMode ? { approvalMode: input.approvalMode } : {}),
         ...(sessionId ? { sessionId } : {}),
+        ...(isClaudeCodeEffort(input.reasoningEffort) ? { reasoningEffort: input.reasoningEffort } : {}),
       }, emit, controller.signal);
     };
     try {

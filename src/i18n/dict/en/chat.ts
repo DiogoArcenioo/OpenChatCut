@@ -219,6 +219,8 @@ export default {
   // ── ChatComposer:mode / settings popover ──
   '模式': 'Mode',
   '代理模式': 'Agent mode',
+  '代理': 'Agent',
+  '问答': 'Q&A',
   '可编辑时间线，改动可撤销': 'Can edit the timeline; changes are undoable',
   '模型': 'Model',
   '选择模型': 'Choose model',

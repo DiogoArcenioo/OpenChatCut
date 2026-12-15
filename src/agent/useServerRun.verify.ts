@@ -87,9 +87,9 @@ assert.ok(!('turnTimeoutMinutes' in askPayload), 'omitted deadlines keep old pay
   }]);
   const choice = getAgentModelSnapshot().choices.find((candidate) => candidate.backend === 'codex');
   assert.ok(choice);
-  assert.deepEqual(choice.codexReasoningEfforts, ['low', 'high', 'max']);
+  assert.deepEqual(choice.reasoningEfforts, ['low', 'high', 'max']);
   const draft = makeDraft(docFromTimeline({ fps: 30, width: 1920, height: 1080, items: [], selectedId: null }));
-  for (const [codexReasoningOverride, expected] of [
+  for (const [modelReasoningOverride, expected] of [
     [undefined, 'max'],
     [{ modelId: choice.id, effort: 'high' }, 'high'],
     [{ modelId: choice.id, effort: null }, undefined],
@@ -102,7 +102,7 @@ assert.ok(!('turnTimeoutMinutes' in askPayload), 'omitted deadlines keep old pay
       sendOptions: {},
       settings: { ...DEFAULT_AGENT_SETTINGS, turnTimeoutMinutes: 45 },
       ctx: { commands: draft.commands, getState: draft.getState, getDoc: draft.getDoc, getCreativeMode: () => null, templates: [], audio: [] },
-      options: { enabled: true, codexReasoningOverride },
+      options: { enabled: true, modelReasoningOverride },
       choice,
     });
     assert.equal(payload.reasoningEffort, expected, 'Codex requests honor settings and supported chat overrides');

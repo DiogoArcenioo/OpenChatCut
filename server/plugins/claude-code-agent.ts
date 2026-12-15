@@ -8,6 +8,7 @@ import type {
   ClaudeCodeTurnRequest,
   ClaudeCodeTurnStreamEvent,
 } from '../../shared/claude-code-agent.ts';
+import { isClaudeCodeEffort } from '../../shared/claude-code-agent.ts';
 import { externalMcpToken } from '../editor-auth.ts';
 import {
   inspectClaudeCodeInstallation,
@@ -167,12 +168,16 @@ async function claudeCodeModels(): Promise<ClaudeCodeAgentModelsResponse> {
 }
 
 function parseClaudeCodeTurnRequest(body: Record<string, unknown>): ClaudeCodeTurnRequest {
+  if (body.reasoningEffort !== undefined && !isClaudeCodeEffort(body.reasoningEffort)) {
+    throw new HttpError(400, 'reasoningEffort is invalid');
+  }
   return {
     requestId: shortString(body.requestId, 'requestId', 128),
     system: typeof body.system === 'string' ? body.system.slice(0, 1024 * 1024) : '',
     prompt: shortString(body.prompt, 'prompt', 2 * 1024 * 1024),
     projectId: shortString(body.projectId, 'projectId', 256),
     ...(typeof body.model === 'string' && body.model ? { model: body.model } : {}),
+    ...(isClaudeCodeEffort(body.reasoningEffort) ? { reasoningEffort: body.reasoningEffort } : {}),
     ...(typeof body.sessionId === 'string' && body.sessionId ? { sessionId: body.sessionId } : {}),
     ...(body.approvalMode === 'auto' || body.approvalMode === 'manual'
       ? { approvalMode: body.approvalMode } : {}),
@@ -212,11 +217,20 @@ function resolveSelfMcpUrl(): string {
   return `http://${host}:${address.port}/api/external-mcp/mcp`;
 }
 
-async function streamTurn(req: IncomingMessage, res: ServerResponse, body: Record<string, unknown>): Promise<void> {
+async function streamTurn(
+  req: IncomingMessage,
+  res: ServerResponse,
+  body: Record<string, unknown>,
+  textOnly = false,
+): Promise<void> {
   const request = parseClaudeCodeTurnRequest(body);
+  if (textOnly) {
+    shortString(request.system, 'system', 4_000);
+    shortString(request.prompt, 'prompt', 120_000);
+  }
   const installation = await inspectClaudeCodeInstallation();
   if (!installation.path || !installation.supported) throw new HttpError(503, unavailableMessage(installation));
-  const mcpUrl = selfMcpUrl(req);
+  const mcpUrl = textOnly ? null : selfMcpUrl(req);
   res.statusCode = 200;
   res.setHeader('Content-Type', 'application/x-ndjson');
   res.setHeader('Cache-Control', 'no-store');
@@ -230,7 +244,7 @@ async function streamTurn(req: IncomingMessage, res: ServerResponse, body: Recor
   res.once('close', disconnect);
   if (req.aborted || res.destroyed) disconnect();
   try {
-    await runClaudeCodeTurn(installation.path, request, mcpUrl, externalMcpToken(), emit, controller.signal);
+    await runClaudeCodeTurn(installation.path, request, mcpUrl, textOnly ? '' : externalMcpToken(), emit, controller.signal);
   } catch {
     emit({ type: 'error', message: 'Claude Code could not run this turn.' });
     emit({ type: 'done' });
@@ -252,7 +266,8 @@ async function handleClaudeCodeRequest(req: IncomingMessage, res: ServerResponse
   if (path === '/status' && req.method === 'GET') return sendJson(res, 200, await claudeCodeStatus());
   if (path === '/models' && req.method === 'GET') return sendJson(res, 200, await claudeCodeModels());
   if (path === '/turn' && req.method === 'POST') return streamTurn(req, res, await readJson(req));
-  const known = ['/status', '/models', '/turn'];
+  if (path === '/write' && req.method === 'POST') return streamTurn(req, res, await readJson(req, 768 * 1024), true);
+  const known = ['/status', '/models', '/turn', '/write'];
   if (known.includes(path)) throw new HttpError(405, 'method not allowed');
   throw new HttpError(404, 'not found');
 }

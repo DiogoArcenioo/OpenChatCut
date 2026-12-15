@@ -79,7 +79,12 @@ export function localizedCatalogText(
   chinese: string,
   locale: Locale = current,
 ): string {
-  return locale === 'zh' ? chinese : english;
+  if (locale === 'zh') return chinese;
+  if (locale === 'en') return english;
+  // Other locales: a translation keyed by the Chinese label wins, then the
+  // data table (English-keyed catalog names), then the English original.
+  const { ui, data } = localeDicts(locale);
+  return ui[chinese] ?? data[english] ?? english;
 }
 
 function notifySubscribers(): void {
