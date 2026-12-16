@@ -20,8 +20,8 @@ interface ClonedVoice {
   createdAt: number;
   stats?: { totalMinutes: number; usableMinutes: number; usableSegments: number };
   settings?: VoiceSettings;
-  reference?: { candidateId: string; text: string; duration: number };
-  candidates?: Array<{ id: string; text: string; duration: number; score: number }>;
+  reference?: { candidateId: string; text: string; duration: number; similarity?: number | null };
+  candidates?: Array<{ id: string; text: string; duration: number; score: number; similarity?: number | null }>;
 }
 
 interface Job { status: 'queued' | 'running' | 'done' | 'error'; progress: number; message: string; voiceId?: string; error?: string }
@@ -36,6 +36,11 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
+/** Similaridade de locutor (cosseno) em porcentagem legível. */
+function similarityLabel(value: number): string {
+  return `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
+}
+
 const TIPS = [
   'Grave 30 minutos ou mais, em vários arquivos se preferir.',
   'Ambiente silencioso, sem eco, sempre com o mesmo microfone e distância.',
@@ -44,10 +49,13 @@ const TIPS = [
   'Narrações antigas também servem, desde que sem trilha sonora.',
 ];
 
-export function VoiceCloner({ activeVoiceId, onUse, onRemoved }: {
+export function VoiceCloner({ activeVoiceId, onUse, onRemoved, onVoices }: {
   activeVoiceId?: string;
-  onUse: (voice: { id: string; name: string }) => void;
-  onRemoved: (voiceId: string) => void;
+  /** Sem onUse (módulo Vozes), o botão "Usar na narração" não aparece. */
+  onUse?: (voice: { id: string; name: string }) => void;
+  onRemoved?: (voiceId: string) => void;
+  /** Avisa quais vozes clonadas estão prontas, para o seletor da narração listá-las. */
+  onVoices?: (voices: { id: string; name: string }[]) => void;
 }) {
   const [health, setHealth] = useState<Health>({ available: false });
   const [voices, setVoices] = useState<ClonedVoice[]>([]);
@@ -59,9 +67,11 @@ export function VoiceCloner({ activeVoiceId, onUse, onRemoved }: {
   const [uploading, setUploading] = useState<string>();
   const [error, setError] = useState('');
   const [testText, setTestText] = useState('Olá! Esta é a minha voz clonada narrando um trecho de teste para o canal.');
-  const [test, setTest] = useState<{ src: string; quality?: number; busy: boolean }>({ src: '', busy: false });
+  const [test, setTest] = useState<{ src: string; quality?: number; similarity?: number; busy: boolean }>({ src: '', busy: false });
   const [refText, setRefText] = useState('');
   const alive = useRef(true);
+  const reportVoices = useRef(onVoices);
+  useEffect(() => { reportVoices.current = onVoices; }, [onVoices]);
 
   const refresh = useCallback(async () => {
     try {
@@ -70,7 +80,9 @@ export function VoiceCloner({ activeVoiceId, onUse, onRemoved }: {
       setHealth(h);
       if (h.available) {
         const list = await api<{ voices: ClonedVoice[] }>('/voices');
-        if (alive.current) setVoices(list.voices);
+        if (!alive.current) return;
+        setVoices(list.voices);
+        reportVoices.current?.(list.voices.filter((v) => v.status === 'ready').map((v) => ({ id: v.id, name: v.name })));
       }
     } catch {
       if (alive.current) setHealth({ available: false });
@@ -165,10 +177,10 @@ export function VoiceCloner({ activeVoiceId, onUse, onRemoved }: {
     setError('');
     setTest({ src: '', busy: true });
     try {
-      const r = await api<{ path: string; quality?: number }>('', {
+      const r = await api<{ path: string; quality?: number; similarity?: number }>('', {
         method: 'POST', body: JSON.stringify({ text: testText.trim(), voiceId: open, speed: 1, pauseMs: 0 }),
       });
-      setTest({ src: r.path, quality: r.quality, busy: false });
+      setTest({ src: r.path, quality: r.quality, similarity: r.similarity, busy: false });
     } catch (e) {
       setTest({ src: '', busy: false });
       setError(e instanceof Error ? e.message : String(e));
@@ -179,7 +191,7 @@ export function VoiceCloner({ activeVoiceId, onUse, onRemoved }: {
     if (!confirm(`Apagar a voz "${voice.name}"? As gravações de treino desta voz serão excluídas do clonador.`)) return;
     try {
       await api(`/voices/${voice.id}`, { method: 'DELETE' });
-      onRemoved(voice.id);
+      onRemoved?.(voice.id);
       if (open === voice.id) toggle(undefined);
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -241,7 +253,7 @@ export function VoiceCloner({ activeVoiceId, onUse, onRemoved }: {
                   {v.status === 'ready' && v.stats ? `${v.stats.usableMinutes} min úteis de ${v.stats.totalMinutes} min gravados` :
                     v.status === 'building' ? 'Criando…' : 'Falhou'}
                 </small>
-                {v.status === 'ready' && (
+                {v.status === 'ready' && onUse && (
                   <button className="occ-btn" disabled={activeVoiceId === v.id} onClick={() => onUse({ id: v.id, name: v.name })}>
                     {activeVoiceId === v.id ? 'Em uso na narração' : 'Usar na narração'}
                   </button>
@@ -259,19 +271,20 @@ export function VoiceCloner({ activeVoiceId, onUse, onRemoved }: {
                       {test.busy ? (health.loaded?.tts ? 'Gerando…' : 'Carregando modelo na GPU…') : 'Ouvir minha voz'}
                     </button>
                     {test.quality !== undefined && <small>Fidelidade ao texto: {Math.round(test.quality * 100)}%</small>}
+                    {test.similarity !== undefined && <small>Semelhança com a voz original: {similarityLabel(test.similarity)}</small>}
                   </div>
                   {test.src && <audio controls autoPlay src={test.src} />}
 
                   <h3>Trecho de referência</h3>
                   <p className="occ-cloner-hint">
-                    O clone imita o tom, o ritmo e a emoção do trecho escolhido. Ouça os candidatos e escolha o que mais soa como você narrando.
+                    O clone imita o tom, o ritmo e a emoção do trecho escolhido. Os candidatos já vêm ordenados pela semelhança medida com a voz original; ouça e troque se outro soar melhor.
                   </p>
                   {detail.candidates?.map((c) => (
                     <div key={c.id} className={`occ-cloner-candidate${detail.reference?.candidateId === c.id ? ' is-active' : ''}`}>
                       <audio controls preload="none" src={`${API}/voices/${v.id}/candidates/${c.id}/audio`} />
                       <p>{c.text}</p>
                       <div className="occ-narration-row">
-                        <small>{c.duration.toFixed(1)} s · nota {c.score.toFixed(0)}</small>
+                        <small>{c.duration.toFixed(1)} s{typeof c.similarity === 'number' ? ` · semelhança ${similarityLabel(c.similarity)}` : ` · nota ${c.score.toFixed(0)}`}</small>
                         <button className="occ-btn" disabled={detail.reference?.candidateId === c.id} onClick={() => void chooseReference(c.id)}>
                           {detail.reference?.candidateId === c.id ? 'Referência atual' : 'Usar este trecho'}
                         </button>

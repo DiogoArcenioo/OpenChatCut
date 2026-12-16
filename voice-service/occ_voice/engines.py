@@ -140,6 +140,18 @@ class Tts:
             for key in [k for k in cache if str(k[0]).startswith(ref_path)]:
                 del cache[key]
 
+    def speaker_embedding(self, wav: np.ndarray, sr: int) -> np.ndarray:
+        """Impressão digital da voz (x-vector do próprio Qwen3-TTS), normalizada."""
+        self.load()
+        if sr != 24000:
+            from .audio import resample
+            wav = resample(wav, sr, 24000)
+        core = self.fast.model.model  # Qwen3TTSForConditionalGeneration
+        with GPU_LOCK, torch.inference_mode():
+            emb = core.extract_speaker_embedding(audio=np.ascontiguousarray(wav, dtype=np.float32), sr=24000)
+        v = emb.float().reshape(-1).cpu().numpy()
+        return v / (np.linalg.norm(v) + 1e-9)
+
     def generate(self, text: str, ref_path: str, ref_text: str, seed: int,
                  temperature: float = 0.8, top_p: float = 0.95) -> tuple[np.ndarray, int]:
         self.load()

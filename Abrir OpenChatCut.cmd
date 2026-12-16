@@ -15,7 +15,7 @@ if not exist "node_modules\vite\bin\vite.js" goto :sem_dependencias
 rem Clonador de voz local (instalado com: npm run voice:setup).
 if exist "voice-service\.venv\Scripts\python.exe" (
   echo Iniciando o clonador de voz local em uma janela minimizada...
-  start "OpenChatCut - Clonador de voz" /min "voice-service\.venv\Scripts\python.exe" "voice-service\server.py"
+  start "OpenChatCut - Clonador de voz" /min /belownormal "voice-service\.venv\Scripts\python.exe" "voice-service\server.py"
 )
 
 echo Iniciando o OpenChatCut. O navegador abre quando o servidor estiver pronto.

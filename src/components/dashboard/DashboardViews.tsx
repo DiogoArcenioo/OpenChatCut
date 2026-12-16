@@ -1,6 +1,8 @@
 import { GuidedHelp } from '../help/GuidedHelp';
 import { ProfileManager } from '../profiles/EditingProfiles';
 import { ScriptProjects } from '../scripts/ScriptWorkspace';
+import { VoiceCloner } from '../production/VoiceCloner';
+import { takeHomeSection } from './homeSection';
 import { Suspense, useEffect, useState } from 'react';
 import type { ProjectMeta } from '../../persist/projectStoreCoordinators';
 import { theme } from '../../theme';
@@ -182,16 +184,19 @@ const HOME_SECTIONS = [
   { id: 'scripts', label: 'Roteiros e produções', hint: 'Escreva e produza', icon: 'pencil' },
   { id: 'video', label: 'Projetos de vídeo', hint: 'Edite na timeline', icon: 'film' },
   { id: 'profiles', label: 'Perfis de edição', hint: 'Estilo por canal', icon: 'palette' },
+  { id: 'voices', label: 'Vozes', hint: 'Clone e teste vozes', icon: 'mic' },
 ] as const;
+type HomeSection = typeof HOME_SECTIONS[number]['id'];
 
-const HOME_HEADLINES: Record<typeof HOME_SECTIONS[number]['id'], { kicker: string; title: string; text: string }> = {
+const HOME_HEADLINES: Record<HomeSection, { kicker: string; title: string; text: string }> = {
   scripts: { kicker: 'Sala de roteiro', title: 'Do roteiro ao corte final', text: 'Escreva, aprove os capítulos e envie para a central de produção.' },
   video: { kicker: 'Ilha de edição', title: 'Projetos de vídeo', text: 'Abra um projeto na timeline ou comece um novo do zero.' },
   profiles: { kicker: 'Identidade visual', title: 'Perfis de edição', text: 'Defina ritmo, tipografia, trilha e motion de cada canal.' },
+  voices: { kicker: 'Estúdio de voz', title: 'Clonador de voz', text: 'Crie uma voz a partir de gravações e use na narração dos vídeos. Tudo roda no seu computador.' },
 };
 
 export function DashboardContent({ props, model }: { props: DashboardProps; model: DashboardModel }) {
-  const [section,setSection]=useState<'scripts'|'video'|'profiles'>('scripts');
+  const [section,setSection]=useState<HomeSection>(()=>takeHomeSection(HOME_SECTIONS.map(s=>s.id))??'scripts');
   const headline = HOME_HEADLINES[section];
   return (
     <main className="occ-home">
@@ -231,6 +236,7 @@ export function DashboardContent({ props, model }: { props: DashboardProps; mode
           </header>
           <div className="occ-dashboard-panel" hidden={section!=='scripts'}><ScriptProjects /></div>
           <div className="occ-dashboard-panel" hidden={section!=='profiles'}><ProfileManager /></div>
+          {section==='voices'&&<div className="occ-dashboard-panel occ-voice-studio"><VoiceCloner /></div>}
           <div className="occ-dashboard-panel" hidden={section!=='video'}>{model.modelSnapshot.loaded && model.modelSnapshot.choices.length === 0 && <ModelSetupCard onOpen={() => model.setDialog('settings', true)} />}<ProjectToolbar projects={props.projects} model={model} /><ProjectGrid props={props} model={model} /></div>
         </div>
       </div>

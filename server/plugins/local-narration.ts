@@ -99,7 +99,13 @@ async function synthesize(req: IncomingMessage, res: ServerResponse): Promise<vo
   const wav = await readWav(r);
   const saved = await saveVoiceAudio(wav, 'wav', 24000);
   const score = Number(r.headers.get('x-quality-score'));
-  send(res, 200, { ...saved, quality: Number.isFinite(score) ? score : undefined, takes: Number(r.headers.get('x-takes')) || undefined });
+  const similarity = Number(r.headers.get('x-voice-similarity'));
+  send(res, 200, {
+    ...saved,
+    quality: Number.isFinite(score) ? score : undefined,
+    similarity: Number.isFinite(similarity) && similarity > 0 ? similarity : undefined,
+    takes: Number(r.headers.get('x-takes')) || undefined,
+  });
 }
 
 async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {

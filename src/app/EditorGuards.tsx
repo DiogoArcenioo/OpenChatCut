@@ -56,6 +56,32 @@ export function SecureContextRequiredView({ origin, translate, onHome }: SecureC
   );
 }
 
+/**
+ * A tab opened before the dev server re-bundled its dependencies keeps the old React
+ * in memory; the lazily loaded editor then brings the new one, and hooks read a null
+ * dispatcher ("reading 'useRef'"). Chunks from an older build fail to import the same
+ * way. A fresh page load fixes both, so the boundary reloads once by itself.
+ */
+const STALE_MODULE_ERROR = /reading 'use[A-Z]\w*'|Invalid hook call|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+const STALE_RELOAD_KEY = 'occ:stale-module-reload';
+
+function isStaleModuleError(error: Error): boolean {
+  return STALE_MODULE_ERROR.test(error.message);
+}
+
+/** Reloads unless it already did in the last minute (a real bug must not loop). */
+function reloadOnceForStaleModules(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(STALE_RELOAD_KEY) ?? 0);
+    if (Date.now() - last < 60_000) return false;
+    sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
 interface EditorErrorBoundaryProps {
   translate: Translate;
   onHome: () => void;
@@ -79,6 +105,7 @@ export class EditorErrorBoundary extends Component<EditorErrorBoundaryProps, Edi
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('[editor] failed to load or render:', error, info.componentStack);
+    if (isStaleModuleError(error)) reloadOnceForStaleModules();
   }
 
   render(): ReactNode {

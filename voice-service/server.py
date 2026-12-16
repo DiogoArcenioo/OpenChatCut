@@ -176,7 +176,8 @@ def synthesize(body: Synthesize):
         wav, info = voices.synthesize(body.voiceId, body.text, body.speed, body.pauseMs, body.takes)
     except Exception as exc:  # noqa: BLE001
         raise _err(exc) from exc
-    headers = {"X-Quality-Score": str(info["score"]), "X-Takes": str(info["takes"])}
+    headers = {"X-Quality-Score": str(info["score"]), "X-Takes": str(info["takes"]),
+               "X-Voice-Similarity": str(info["similarity"])}
     return Response(content=wav, media_type="audio/wav", headers=headers)
 
 

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
+import soundfile as sf
 
 from . import audio
 from .engines import ASR, TTS, free_memory
@@ -46,7 +47,14 @@ def load_voice(voice_id: str) -> dict[str, Any]:
     path = _voice_dir(voice_id) / "voice.json"
     if not path.exists():
         raise KeyError("Voz não encontrada.")
-    return json.loads(path.read_text(encoding="utf-8"))
+    v = json.loads(path.read_text(encoding="utf-8"))
+    st = v.get("settings")
+    if isinstance(st, dict) and "longReference" not in st:
+        # Vozes criadas antes do ajuste de sotaque guardaram o padrão antigo (0.8).
+        if st.get("temperature") == 0.8:
+            st["temperature"] = 0.65
+        st["longReference"] = True
+    return v
 
 
 def save_voice(voice: dict[str, Any]) -> None:
@@ -68,9 +76,10 @@ def list_voices() -> list[dict[str, Any]]:
 
 def public_voice(v: dict[str, Any], brief: bool = False) -> dict[str, Any]:
     data = {k: v.get(k) for k in ("id", "name", "createdAt", "status", "stats", "settings")}
-    data["reference"] = {k: v.get("reference", {}).get(k) for k in ("candidateId", "text", "duration")}
+    data["reference"] = {k: v.get("reference", {}).get(k) for k in ("candidateId", "text", "duration", "similarity")}
     if not brief:
-        data["candidates"] = [{k: c[k] for k in ("id", "text", "duration", "score")} for c in v.get("candidates", [])]
+        data["candidates"] = [{k: c.get(k) for k in ("id", "text", "duration", "score", "similarity")}
+                              for c in v.get("candidates", [])]
     return data
 
 
@@ -100,7 +109,8 @@ def set_reference(voice_id: str, candidate_id: str, text: str | None) -> dict[st
         if not text or len(text) > 600:
             raise ValueError("Transcrição da referência inválida.")
         c["text"] = text
-    v["reference"] = {"candidateId": c["id"], "file": c["file"], "text": c["text"], "duration": c["duration"]}
+    v["reference"] = {"candidateId": c["id"], "file": c["file"], "text": c["text"], "duration": c["duration"],
+                      "similarity": c.get("similarity")}
     v["reference"]["version"] = int(time.time() * 1000)
     TTS.forget(str(_voice_dir(voice_id)))
     save_voice(v)
@@ -120,12 +130,57 @@ def update_settings(voice_id: str, settings: dict[str, Any]) -> dict[str, Any]:
         cur["verify"] = bool(settings["verify"])
     if "normalizeNumbers" in settings:
         cur["normalizeNumbers"] = bool(settings["normalizeNumbers"])
+    if "longReference" in settings:
+        cur["longReference"] = bool(settings["longReference"])
     save_voice(v)
     return public_voice(v)
 
 
 def default_settings() -> dict[str, Any]:
-    return {"temperature": 0.8, "topP": 0.95, "takes": 3, "verify": True, "normalizeNumbers": True}
+    # 0.65 + referência longa: no teste com frases difíceis em PT foi o que o Whisper
+    # julgou mais próximo das gravações reais do narrador (menos "sotaque de gringo").
+    return {"temperature": 0.65, "topP": 0.95, "takes": 3, "verify": True, "normalizeNumbers": True,
+            "longReference": True}
+
+
+LONG_REF_SECONDS = 22.0
+LONG_REF_GAP = 0.35
+
+
+def long_reference(v: dict[str, Any], vdir: Path) -> tuple[str, str]:
+    """Junta o trecho de referência escolhido com os melhores candidatos (~22 s).
+
+    Com mais fala de exemplo o modelo copia melhor a pronúncia e a prosódia do narrador.
+    O arquivo fica em cache e é refeito quando a referência escolhida muda.
+    """
+    ref = v["reference"]
+    cached = v.get("longReference") or {}
+    if cached.get("version") == ref.get("version") and (vdir / str(cached.get("file", ""))).exists():
+        return str(vdir / cached["file"]), cached["text"]
+    by_id = {c["id"]: c for c in v.get("candidates", [])}
+    first = by_id.get(ref.get("candidateId"))
+    rest = sorted((c for c in by_id.values() if c is not first and c["duration"] <= 10),
+                  key=lambda c: -(c.get("similarity") or 0))
+    parts: list[np.ndarray] = []
+    texts: list[str] = []
+    total = 0.0
+    sr = WORK_SR
+    for c in ([first] if first else []) + rest:
+        wav, sr = sf.read(str(vdir / c["file"]), dtype="float32")
+        if parts:
+            parts.append(np.zeros(int(sr * LONG_REF_GAP), np.float32))
+        parts.append(wav.reshape(-1) if wav.ndim == 1 else wav.mean(axis=1))
+        texts.append(c["text"].strip())
+        total += c["duration"]
+        if total >= LONG_REF_SECONDS:
+            break
+    if len(texts) < 2:  # poucos trechos: a referência curta já é tudo o que há
+        return str(vdir / ref["file"]), ref["text"]
+    sf.write(str(vdir / "ref_long.wav"), np.concatenate(parts), sr)
+    v["longReference"] = {"file": "ref_long.wav", "text": " ".join(texts), "version": ref.get("version"),
+                          "duration": round(total + LONG_REF_GAP * (len(texts) - 1), 2)}
+    save_voice(v)
+    return str(vdir / "ref_long.wav"), v["longReference"]["text"]
 
 
 # ---------------------------------------------------------------- criação
@@ -147,6 +202,57 @@ def _score(seg: dict[str, Any], median_db: float, for_reference: bool) -> float:
     if for_reference:
         s -= abs(d - 9.0) * 1.6
     return round(float(s), 2)
+
+
+TEST_LINES = [
+    "Naquela noite, o sertão inteiro ficou em silêncio.",
+    "Mas ninguém imaginava o que estava prestes a acontecer, e o medo tomou conta da vila.",
+]
+
+
+def _composite_refs(usable: list[dict[str, Any]], sources: list[np.ndarray]) -> list[dict[str, Any]]:
+    """Referências mais longas (9–14 s): duas falas vizinhas com a pausa natural entre elas."""
+    ordered = sorted(usable, key=lambda s: (s["src"], s["span"][0]))
+    pairs = []
+    for a, b in zip(ordered, ordered[1:]):
+        if a["src"] != b["src"]:
+            continue
+        start, end = a["span"][0], b["span"][1]
+        dur = (end - start) / WORK_SR
+        gap = (b["span"][0] - a["span"][1]) / WORK_SR
+        if 9 <= dur <= 14 and gap < 1.2:
+            pairs.append({"audio": sources[a["src"]][start:end], "text": f"{a['text']} {b['text']}",
+                          "duration": dur, "score": round((a["score"] + b["score"]) / 2, 2)})
+    return sorted(pairs, key=lambda p: p["score"], reverse=True)[:4]
+
+
+def _voice_centroid(usable: list[dict[str, Any]]) -> np.ndarray:
+    picks = sorted(usable, key=lambda s: s["duration"], reverse=True)[:60]
+    embs = [TTS.speaker_embedding(s["audio"], WORK_SR) for s in picks]
+    c = np.mean(embs, axis=0)
+    return (c / (np.linalg.norm(c) + 1e-9)).astype(np.float32)
+
+
+def _similarity(wav: np.ndarray, sr: int, centroid: np.ndarray | None) -> float:
+    if centroid is None or len(wav) < sr * 0.5:
+        return 0.0
+    return float(np.dot(TTS.speaker_embedding(wav, sr), centroid))
+
+
+def _rank_candidates(vdir: Path, candidates: list[dict[str, Any]], centroid: np.ndarray, progress: Progress) -> None:
+    for n, c in enumerate(candidates):
+        progress("rank", 78 + 15 * n / len(candidates),
+                 f"Testando qual trecho soa mais igual à voz original ({n + 1} de {len(candidates)})…")
+        sims, intel = [], []
+        for k, line in enumerate(TEST_LINES):
+            wav, sr = TTS.generate(line, str(vdir / c["file"]), c["text"], seed=11 + k)
+            wav = audio.trim_silence(wav, sr, keep=0.05, rel_db=32)
+            sims.append(_similarity(wav, sr, centroid))
+            intel.append(intelligibility(line, ASR.transcribe(audio.resample(wav, sr, 16000))))
+        c["similarity"] = round(float(np.mean(sims)), 4)
+        c["intelligibility"] = round(float(np.mean(intel)), 3)
+        c["rank"] = c["similarity"] - max(0.0, 0.92 - c["intelligibility"]) * 0.6
+    candidates.sort(key=lambda c: c["rank"], reverse=True)
 
 
 def build_voice(job_id: str, name: str, files: list[str], progress: Progress) -> str:
@@ -179,11 +285,12 @@ def build_voice(job_id: str, name: str, files: list[str], progress: Progress) ->
                 batch = spans[k:k + 32]
                 clips = [src[a:b] for a, b in batch]
                 texts = ASR.transcribe_batch([audio.resample(c, WORK_SR, 16000) for c in clips])
-                for seg, text in zip(clips, texts):
+                for (a, b), seg, text in zip(batch, clips, texts):
                     text = re.sub(r"\s+", " ", text).strip()
                     if len(text) < 3:
                         continue
                     segments.append({"audio": seg, "text": text, "duration": len(seg) / WORK_SR,
+                                     "src": i, "span": (a, b),
                                      "metrics": audio.quality_metrics(seg, WORK_SR)})
             done += len(src) / WORK_SR
         if not segments:
@@ -197,21 +304,32 @@ def build_voice(job_id: str, name: str, files: list[str], progress: Progress) ->
         for s in usable:
             s["score"] = _score(s, median_db, for_reference=False)
             s["refScore"] = _score(s, median_db, for_reference=True)
-        refs = sorted([s for s in usable if 5 <= s["duration"] <= 12.5], key=lambda s: s["refScore"], reverse=True)[:8]
-        if not refs:
-            refs = sorted(usable, key=lambda s: s["refScore"], reverse=True)[:5]
-        if not refs:
+        singles = sorted([s for s in usable if 5 <= s["duration"] <= 12.5], key=lambda s: s["refScore"], reverse=True)[:6]
+        if not singles:
+            singles = sorted(usable, key=lambda s: s["refScore"], reverse=True)[:5]
+        if not singles:
             raise ValueError("As gravações têm muito ruído ou distorção. Grave em ambiente silencioso, sem estourar o volume.")
+        refs = [{"audio": s["audio"], "text": s["text"], "duration": s["duration"], "score": s["refScore"]} for s in singles]
+        refs += _composite_refs(usable, sources)
 
         candidates = []
         for n, s in enumerate(refs):
             cid = f"c{n + 1}"
             fname = f"candidates/{cid}.wav"
-            audio.write_wav(str(vdir / fname), audio.fade(audio.trim_silence(s["audio"], WORK_SR, keep=0.1), WORK_SR, 8), WORK_SR)
-            candidates.append({"id": cid, "file": fname, "text": s["text"], "duration": round(s["duration"], 2),
-                               "score": s["refScore"]})
+            clip = audio.fade(audio.trim_silence(s["audio"], WORK_SR, keep=0.1), WORK_SR, 8)
+            audio.write_wav(str(vdir / fname), clip, WORK_SR)
+            candidates.append({"id": cid, "file": fname, "text": s["text"], "duration": round(len(clip) / WORK_SR, 2),
+                               "score": s["score"]})
 
-        progress("dataset", 82, "Separando o conjunto para treino…")
+        # Impressão digital média da voz original (todas as falas úteis).
+        progress("fingerprint", 76, "Medindo a identidade da voz original…")
+        centroid = _voice_centroid(usable)
+        np.save(vdir / "speaker.npy", centroid)
+
+        # Testa cada candidato: gera frases e mede o quanto soam como a voz original.
+        _rank_candidates(vdir, candidates, centroid, progress)
+
+        progress("dataset", 94, "Separando o conjunto para treino…")
         lines = []
         for n, s in enumerate(sorted(usable, key=lambda s: s["score"], reverse=True)):
             fname = f"segments/s{n + 1:04d}.wav"
@@ -225,6 +343,7 @@ def build_voice(job_id: str, name: str, files: list[str], progress: Progress) ->
             "candidates": candidates,
             "reference": {"candidateId": candidates[0]["id"], "file": candidates[0]["file"],
                           "text": candidates[0]["text"], "duration": candidates[0]["duration"],
+                          "similarity": candidates[0].get("similarity"),
                           "version": int(time.time() * 1000)},
             "stats": {"totalMinutes": round(total_sec / 60, 1), "segments": len(segments),
                       "usableSegments": len(usable),
@@ -232,10 +351,7 @@ def build_voice(job_id: str, name: str, files: list[str], progress: Progress) ->
         })
         save_voice(voice)
 
-        # 4) Prepara o modelo de voz (aquece a GPU) para a primeira frase sair rápido.
-        progress("warmup", 92, "Preparando o modelo de voz…")
-        ref = voice["reference"]
-        TTS.generate("Olá, tudo bem?", str(vdir / ref["file"]), ref["text"], seed=1)
+        free_memory()
         progress("done", 100, "Voz pronta.")
         return voice_id
     except Exception:
@@ -259,6 +375,42 @@ def intelligibility(expected: str, heard: str) -> float:
     return SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
+def split_for_tts(text: str, limit: int = 220) -> list[str]:
+    """Trechos de até ~15 s de fala, cortados em fim de frase (ou vírgula, se preciso)."""
+    sentences = [x.strip() for x in re.split(r"(?<=[.!?…])\s+", text.strip()) if x.strip()]
+    pieces: list[str] = []
+    for sent in sentences:
+        if len(sent) <= limit:
+            pieces.append(sent)
+            continue
+        cur = ""
+        for part in re.split(r"(?<=[,;:])\s+", sent):
+            if cur and len(cur) + 1 + len(part) > limit:
+                pieces.append(cur)
+                cur = part
+            else:
+                cur = f"{cur} {part}".strip()
+        while len(cur) > limit:  # frase sem pontuação nenhuma
+            cut = cur.rfind(" ", 0, limit)
+            cut = cut if cut > 40 else limit
+            pieces.append(cur[:cut].strip())
+            cur = cur[cut:].strip()
+        if cur:
+            pieces.append(cur)
+    chunks: list[str] = []
+    for piece in pieces:  # junta frases curtas: a entonação entre elas fica mais natural
+        if chunks and len(chunks[-1]) + 1 + len(piece) <= limit:
+            chunks[-1] = f"{chunks[-1]} {piece}"
+        else:
+            chunks.append(piece)
+    return chunks or [text.strip()]
+
+
+def _load_centroid(vdir: Path) -> np.ndarray | None:
+    f = vdir / "speaker.npy"
+    return np.load(f) if f.exists() else None
+
+
 def synthesize(voice_id: str, text: str, speed: float = 1.0, pause_ms: int = 0,
                takes: int | None = None) -> tuple[bytes, dict[str, Any]]:
     v = load_voice(voice_id)
@@ -267,37 +419,61 @@ def synthesize(voice_id: str, text: str, speed: float = 1.0, pause_ms: int = 0,
     settings = {**default_settings(), **v.get("settings", {})}
     ref = v["reference"]
     vdir = _voice_dir(voice_id)
-    ref_path = str(vdir / ref["file"])
+    ref_path, ref_text = (long_reference(v, vdir) if settings.get("longReference", True)
+                          else (str(vdir / ref["file"]), ref["text"]))
+    centroid = _load_centroid(vdir)
+    target_sim = float(ref.get("similarity") or 0.0)
     spoken = normalize_pt(text) if settings["normalizeNumbers"] else text.strip()
     n_takes = max(1, min(5, int(takes or settings["takes"])))
     verify = bool(settings["verify"])
     gen = {"temperature": float(settings["temperature"]), "top_p": float(settings["topP"])}
 
-    best: tuple[float, np.ndarray, int, str] | None = None
+    parts: list[np.ndarray] = []
+    intel_scores: list[float] = []
+    sims: list[float] = []
+    heard_all: list[str] = []
+    total_takes = 0
+    sr = 24000
     base_seed = int.from_bytes(os.urandom(4), "little")
-    for i in range(n_takes):
-        wav, sr = TTS.generate(spoken, ref_path, ref["text"], seed=base_seed + i, **gen)
-        wav = audio.trim_silence(wav, sr, keep=0.06)
-        dur = len(wav) / sr
-        if not verify:
-            best = (1.0, wav, sr, "")
-            break
-        heard = ASR.transcribe(audio.resample(wav, sr, 16000))
-        score = intelligibility(spoken, heard)
-        cps = len(spoken) / max(dur, 0.1)
-        if cps < 5 or cps > 28:  # balbucio longo ou frase cortada
-            score *= 0.5
-        if best is None or score > best[0]:
-            best = (score, wav, sr, heard)
-        if score >= 0.93:
-            break
-    assert best is not None
-    score, wav, sr, heard = best
+    chunks = split_for_tts(spoken)
+    for c_idx, chunk in enumerate(chunks):
+        best: tuple[float, np.ndarray, float, float, str] | None = None
+        for i in range(n_takes):
+            total_takes += 1
+            wav, sr = TTS.generate(chunk, ref_path, ref_text, seed=base_seed + c_idx * 101 + i, **gen)
+            wav = audio.trim_silence(wav, sr, keep=0.05, rel_db=32)
+            if not verify:
+                best = (1.0, wav, 1.0, 0.0, "")
+                break
+            heard = ASR.transcribe(audio.resample(wav, sr, 16000))
+            intel = intelligibility(chunk, heard)
+            cps = len(chunk) / max(len(wav) / sr, 0.1)
+            if cps < 5 or cps > 28:  # balbucio longo ou frase cortada
+                intel *= 0.5
+            sim = _similarity(wav, sr, centroid)
+            combined = intel * 0.6 + sim * 0.4 if centroid is not None else intel
+            if best is None or combined > best[0]:
+                best = (combined, wav, intel, sim, heard)
+            if intel >= 0.93 and (centroid is None or sim >= target_sim - 0.03):
+                break
+        assert best is not None
+        _, wav, intel, sim, heard = best
+        if parts:  # pausa de emenda no ritmo do narrador: maior entre frases, curta numa vírgula
+            prev_end = chunks[c_idx - 1].rstrip()[-1:]
+            gap = 0.34 if prev_end in ".!?…" else 0.2
+            parts.append(np.zeros(int(sr * gap), dtype=np.float32))
+        parts.append(audio.normalize(wav, sr, target_db=-19.0))
+        intel_scores.append(intel)
+        sims.append(sim)
+        heard_all.append(heard)
     free_memory()  # devolve memória da GPU: a placa também desenha a tela
-    wav = audio.normalize(wav, sr, target_db=-19.0)
+    wav = np.concatenate(parts)
     wav = audio.atempo(wav, sr, speed)
     wav = audio.fade(wav, sr, 6)
     if pause_ms > 0:
         wav = np.concatenate([wav, np.zeros(int(sr * pause_ms / 1000), dtype=np.float32)])
-    return audio.wav_bytes(wav, sr), {"score": round(score, 3), "heard": heard, "takes": i + 1,
-                                      "sampleRate": sr, "spokenText": spoken}
+    return audio.wav_bytes(wav, sr), {
+        "score": round(min(intel_scores), 3), "similarity": round(float(np.mean(sims)), 4),
+        "heard": " ".join(heard_all), "takes": total_takes, "chunks": len(intel_scores),
+        "sampleRate": sr, "spokenText": spoken,
+    }

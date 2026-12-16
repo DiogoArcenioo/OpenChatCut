@@ -11,7 +11,7 @@ export interface StockPluginOptions {
   firecrawlApiKey?: string;
 }
 
-export type StockPlatform = 'pexels' | 'pixabay' | 'unsplash' | 'freesound';
+export type StockPlatform = 'pexels' | 'pixabay' | 'unsplash' | 'freesound' | 'wikimedia';
 export type StockKind = 'any' | 'image' | 'video' | 'audio' | 'music';
 export type StockOrientation = 'horizontal' | 'vertical' | 'square';
 type SearchableKind = 'image' | 'video' | 'audio';
@@ -27,6 +27,8 @@ export interface StockResult {
   author?: string;
   sourceUrl?: string;
   durationSeconds?: number;
+  /** Short license name when the source states one per file (Wikimedia Commons). */
+  license?: string;
 }
 
 export interface StockSearchRequest {
@@ -56,7 +58,7 @@ interface SearchJob {
   run: () => Promise<StockResult[]>;
 }
 
-const ALL_PLATFORMS: StockPlatform[] = ['pexels', 'pixabay', 'unsplash', 'freesound'];
+const ALL_PLATFORMS: StockPlatform[] = ['pexels', 'pixabay', 'unsplash', 'freesound', 'wikimedia'];
 const DEFAULT_LIMIT = 3;
 const MAX_LIMIT = 6;
 
@@ -86,12 +88,12 @@ export function parseStockPlatforms(
   const explicit = (Array.isArray(value) && value.length > 0)
     || (typeof value === 'string' && value.trim().length > 0);
   const defaults: StockPlatform[] = kind === 'image'
-    ? ['pexels', 'pixabay', 'unsplash']
+    ? ['pexels', 'pixabay', 'unsplash', 'wikimedia']
     : kind === 'video'
       ? ['pexels', 'pixabay']
       : kind === 'audio' || kind === 'music'
         ? ['freesound']
-        : [...ALL_PLATFORMS];
+        : ['pexels', 'pixabay', 'unsplash', 'freesound'];
   if (!explicit) return { platforms: defaults, warnings: [], explicit: false };
 
   const tokens = (Array.isArray(value) ? value : String(value).split(','))
@@ -113,7 +115,7 @@ export function parseStockPlatforms(
 
 function supportsKind(platform: StockPlatform, kind: SearchableKind): boolean {
   if (platform === 'pexels' || platform === 'pixabay') return kind === 'image' || kind === 'video';
-  if (platform === 'unsplash') return kind === 'image';
+  if (platform === 'unsplash' || platform === 'wikimedia') return kind === 'image';
   return kind === 'audio';
 }
 
@@ -322,6 +324,98 @@ async function searchFreesound(
   }).filter((result): result is StockResult => result !== null);
 }
 
+interface WikimediaPage {
+  index?: number;
+  title?: string;
+  imageinfo?: Array<{
+    url?: string; thumburl?: string; descriptionurl?: string; mime?: string;
+    width?: number; height?: number; size?: number;
+    extmetadata?: Record<string, { value?: string } | undefined>;
+  }>;
+}
+
+const WIKIMEDIA_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const WIKIMEDIA_MAX_BYTES = 40 * 1024 * 1024;
+/** Wikimedia asks API clients for an identifying User-Agent; this one names the app only. */
+const WIKIMEDIA_USER_AGENT = 'OpenChatCut/1.0 (local video editor)';
+
+function plainText(html: string | undefined): string | undefined {
+  const text = (html ?? '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return text ? text.slice(0, 120) : undefined;
+}
+
+function matchesOrientation(width: number, height: number, orientation: StockOrientation | undefined): boolean {
+  if (!orientation) return true;
+  const ratio = width / height;
+  if (orientation === 'horizontal') return ratio >= 1.1;
+  if (orientation === 'vertical') return ratio <= 0.9;
+  return ratio > 0.8 && ratio < 1.25;
+}
+
+/** Wikimedia Commons: free, keyless, strong in historical photos, maps and documents. */
+export async function searchWikimedia(
+  fetchImpl: FetchLike,
+  query: string,
+  orientation: StockOrientation | undefined,
+  limit: number,
+): Promise<StockResult[]> {
+  // Commons combines every word with AND: long queries built from narration find nothing,
+  // so narrow down to the first words until something matches.
+  const words = query.split(/\s+/).filter(Boolean);
+  let results: StockResult[] = [];
+  const sizes = [...new Set([4, 2, 1].map((size) => Math.min(size, words.length)))].filter((size) => size > 0);
+  for (const size of sizes) {
+    results = await searchWikimediaTerms(fetchImpl, words.slice(0, size).join(' '), orientation, limit);
+    if (results.length) break;
+  }
+  return results;
+}
+
+async function searchWikimediaTerms(
+  fetchImpl: FetchLike,
+  terms: string,
+  orientation: StockOrientation | undefined,
+  limit: number,
+): Promise<StockResult[]> {
+  const params = new URLSearchParams({
+    action: 'query', format: 'json', generator: 'search', gsrsearch: `${terms} filetype:bitmap`,
+    gsrnamespace: '6', gsrlimit: String(Math.min(30, limit * 5)), prop: 'imageinfo',
+    iiprop: 'url|size|mime|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName', iiurlwidth: '960',
+  });
+  type Body = { query?: { pages?: Record<string, WikimediaPage> }; error?: { code?: string; info?: string } };
+  let body: Body = {};
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+    const res = await fetchImpl(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
+      headers: { 'User-Agent': WIKIMEDIA_USER_AGENT, 'Api-User-Agent': WIKIMEDIA_USER_AGENT },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok && res.status !== 429 && res.status < 500) throw new Error(`Wikimedia search failed (${res.status})`);
+    body = res.ok ? await res.json() as Body : { error: { code: 'busy', info: `HTTP ${res.status}` } };
+    // "cirrussearch-too-busy-error" is transient: Commons sheds search load under pressure.
+    if (!body.error || !/busy|ratelimit/i.test(body.error.code ?? '')) break;
+  }
+  if (body.error) throw new Error(`Wikimedia: ${body.error.info ?? body.error.code}`);
+  return Object.values(body.query?.pages ?? {})
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .map((page): StockResult | null => {
+      const info = page.imageinfo?.[0];
+      const width = info?.width ?? 0;
+      const height = info?.height ?? 0;
+      if (!info?.url || !WIKIMEDIA_MIMES.has(info.mime ?? '') || width < 600 || height < 400) return null;
+      if ((info.size ?? 0) > WIKIMEDIA_MAX_BYTES || !matchesOrientation(width, height, orientation)) return null;
+      return {
+        platform: 'wikimedia', kind: 'image', previewUrl: info.thumburl ?? info.url, importUrl: info.url,
+        width, height, author: plainText(info.extmetadata?.Artist?.value), sourceUrl: info.descriptionurl,
+        license: plainText(info.extmetadata?.LicenseShortName?.value),
+      };
+    })
+    .filter((result): result is StockResult => result !== null)
+    .slice(0, limit);
+}
+
 function addUnavailableWarning(warnings: string[], target: SearchTarget): void {
   const message = target.platform === 'freesound'
     ? 'Freesound 未配置，无法搜索音频或音乐'
@@ -370,6 +464,11 @@ export async function searchStockMedia(
       jobs.push({
         label: 'freesound/audio', platforms: ['freesound'],
         run: () => searchFreesound(fetchImpl, options.freesoundApiKey!, query, limit, kind === 'music'),
+      });
+    } else if (target.platform === 'wikimedia') {
+      jobs.push({
+        label: 'wikimedia/image', platforms: ['wikimedia'],
+        run: () => searchWikimedia(fetchImpl, query, orientation, limit),
       });
     } else if (options.firecrawlApiKey && target.kind === 'image'
       && (target.platform === 'pexels' || target.platform === 'pixabay')) {

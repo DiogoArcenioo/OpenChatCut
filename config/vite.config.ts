@@ -105,6 +105,13 @@ export default defineConfig(({ mode }) => {
     && existsSync(profile.keystorePath)) {
     Object.assign(env, parseEnvText(readFileSync(profile.keystorePath, 'utf8')));
   }
+  // process.env is a snapshot from when the wrapper launched the process. Vite re-runs
+  // this config in-process when a server file changes, and seedKeystore() clears the
+  // store, so keys saved from the settings UI since launch would vanish until a full
+  // restart. Re-read the profile's settings.env so saved values survive that reload.
+  if (profile.mode === 'isolated-dev' && existsSync(profile.keystorePath)) {
+    Object.assign(env, parseEnvText(readFileSync(profile.keystorePath, 'utf8')));
+  }
   if (profile.mode === 'isolated-dev') {
     process.stdout.write(`[OpenChatCut] isolated profile ${profile.id} · ${profile.rootDir}\n`);
   }

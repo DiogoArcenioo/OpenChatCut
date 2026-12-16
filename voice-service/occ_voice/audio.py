@@ -56,8 +56,13 @@ def frame_db(x: np.ndarray, sr: int, win: float = 0.02) -> np.ndarray:
     return 20 * np.log10(rms + 1e-12)
 
 
-def trim_silence(x: np.ndarray, sr: int, thresh_db: float = -45.0, keep: float = 0.08) -> np.ndarray:
+def trim_silence(x: np.ndarray, sr: int, thresh_db: float = -45.0, keep: float = 0.08,
+                 rel_db: float | None = None) -> np.ndarray:
+    """Corta silêncio nas pontas. Com rel_db, o limiar acompanha o volume da fala
+    (fala - rel_db), para cortar também respiração e ruído baixo do fim do take."""
     db = frame_db(x, sr)
+    if rel_db is not None and np.any(db > -60):
+        thresh_db = max(thresh_db, float(np.percentile(db[db > -60], 90)) - rel_db)
     voiced = np.where(db > thresh_db)[0]
     if len(voiced) == 0:
         return x
