@@ -101,6 +101,8 @@ class Tts:
     def __init__(self) -> None:
         self.fast = None
         self._language: str | None = None
+        self._adapter: tuple[str, int] | None = None  # treino fino aplicado agora
+        self._touched: set[str] = set()
 
     @property
     def loaded(self) -> bool:
@@ -118,6 +120,7 @@ class Tts:
 
     def unload(self) -> None:
         self.fast = None
+        self._adapter, self._touched = None, set()
         free_memory()
 
     def language(self) -> str:
@@ -140,6 +143,21 @@ class Tts:
             for key in [k for k in cache if str(k[0]).startswith(ref_path)]:
                 del cache[key]
 
+    def use_adapter(self, path: str | None) -> None:
+        """Troca o treino fino carregado; None volta ao modelo original."""
+        wanted = (path, os.stat(path).st_mtime_ns) if path else None
+        if wanted == self._adapter:
+            return
+        from . import adapters
+        self.load()
+        with GPU_LOCK:
+            try:
+                self._touched = adapters.apply(self.fast.model.model, local_model(TTS_MODEL), path, self._touched)
+            except Exception:
+                self.unload()  # pesos pela metade: recarrega limpo na próxima
+                raise
+            self._adapter = wanted
+
     def speaker_embedding(self, wav: np.ndarray, sr: int) -> np.ndarray:
         """Impressão digital da voz (x-vector do próprio Qwen3-TTS), normalizada."""
         self.load()
@@ -153,10 +171,12 @@ class Tts:
         return v / (np.linalg.norm(v) + 1e-9)
 
     def generate(self, text: str, ref_path: str, ref_text: str, seed: int,
-                 temperature: float = 0.8, top_p: float = 0.95) -> tuple[np.ndarray, int]:
+                 temperature: float = 0.8, top_p: float = 0.95,
+                 adapter: str | None = None) -> tuple[np.ndarray, int]:
         self.load()
         max_tokens = int(min(700, max(160, len(text) * 2 + 120)))
         with GPU_LOCK, torch.inference_mode():
+            self.use_adapter(adapter)  # dentro da trava: outra voz não troca no meio
             torch.manual_seed(seed)
             if torch.cuda.is_available():
                 torch.cuda.manual_seed_all(seed)

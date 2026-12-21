@@ -76,6 +76,7 @@ def list_voices() -> list[dict[str, Any]]:
 
 def public_voice(v: dict[str, Any], brief: bool = False) -> dict[str, Any]:
     data = {k: v.get(k) for k in ("id", "name", "createdAt", "status", "stats", "settings")}
+    data["trained"] = bool(v.get("adapter"))
     data["reference"] = {k: v.get("reference", {}).get(k) for k in ("candidateId", "text", "duration", "similarity")}
     if not brief:
         data["candidates"] = [{k: c.get(k) for k in ("id", "text", "duration", "score", "similarity")}
@@ -160,7 +161,7 @@ def long_reference(v: dict[str, Any], vdir: Path) -> tuple[str, str]:
     by_id = {c["id"]: c for c in v.get("candidates", [])}
     first = by_id.get(ref.get("candidateId"))
     rest = sorted((c for c in by_id.values() if c is not first and c["duration"] <= 10),
-                  key=lambda c: -(c.get("similarity") or 0))
+                  key=lambda c: (not c.get("narration"), len(FILLERS.findall(c["text"])) > 1, -(c.get("similarity") or 0)))
     parts: list[np.ndarray] = []
     texts: list[str] = []
     total = 0.0
@@ -185,6 +186,17 @@ def long_reference(v: dict[str, Any], vdir: Path) -> tuple[str, str]:
 
 # ---------------------------------------------------------------- criação
 
+FILLERS = re.compile(r"\b(tipo|né|sabe|cara|assim|tá|daí|ah|é\.\.\.|entendeu|digamos|sei lá|mano)\b|\.\.\.", re.IGNORECASE)
+
+
+def plausible_text(text: str, duration: float) -> bool:
+    """O Whisper inventa frases em respiros e cliques ("Obrigado.", "E aí E aí E aí…")."""
+    words = text.lower().split()
+    if len(words) < 3 or not 6 <= len(text) / max(duration, 0.1) <= 24:
+        return False
+    return len(words) < 8 or len(set(words)) / len(words) > 0.4
+
+
 def _score(seg: dict[str, Any], median_db: float, for_reference: bool) -> float:
     m = seg["metrics"]
     d = seg["duration"]
@@ -201,6 +213,7 @@ def _score(seg: dict[str, Any], median_db: float, for_reference: bool) -> float:
         s += 4
     if for_reference:
         s -= abs(d - 9.0) * 1.6
+        s -= len(FILLERS.findall(text)) * 5  # vícios de conversa na referência passariam para a narração
     return round(float(s), 2)
 
 
@@ -221,7 +234,7 @@ def _composite_refs(usable: list[dict[str, Any]], sources: list[np.ndarray]) -> 
         dur = (end - start) / WORK_SR
         gap = (b["span"][0] - a["span"][1]) / WORK_SR
         if 9 <= dur <= 14 and gap < 1.2:
-            pairs.append({"audio": sources[a["src"]][start:end], "text": f"{a['text']} {b['text']}",
+            pairs.append({"audio": audio.tighten_pauses(sources[a["src"]][start:end], WORK_SR), "text": f"{a['text']} {b['text']}",
                           "duration": dur, "score": round((a["score"] + b["score"]) / 2, 2)})
     return sorted(pairs, key=lambda p: p["score"], reverse=True)[:4]
 
@@ -264,11 +277,12 @@ def build_voice(job_id: str, name: str, files: list[str], progress: Progress) ->
                              "status": "building", "jobId": job_id, "settings": default_settings()}
     save_voice(voice)
     try:
-        # 1) Decodifica e limpa levemente (remove ronco grave e nivela).
+        # 1) Decodifica e limpa (remove ronco grave e chiado, depois nivela).
         sources: list[np.ndarray] = []
         for i, f in enumerate(files):
             progress("decode", 2 + 8 * i / max(1, len(files)), f"Lendo gravação {i + 1} de {len(files)}…")
-            sources.append(audio.decode(f, WORK_SR, "highpass=f=70,loudnorm=I=-20:TP=-2:LRA=11"))
+            clean = audio.denoise(audio.decode(f, WORK_SR, "highpass=f=70"), WORK_SR)
+            sources.append(audio.apply_filters(clean, WORK_SR, "loudnorm=I=-20:TP=-2:LRA=11"))
         total_sec = sum(len(s) for s in sources) / WORK_SR
         if total_sec < 20:
             raise ValueError("Áudio muito curto: envie pelo menos 1 minuto de fala (ideal: 30 min).")
@@ -300,7 +314,10 @@ def build_voice(job_id: str, name: str, files: list[str], progress: Progress) ->
         progress("select", 72, "Escolhendo os trechos mais limpos…")
         median_db = float(np.median([s["metrics"]["speechDb"] for s in segments]))
         usable = [s for s in segments if s["metrics"]["clip"] < 0.003 and s["metrics"]["snr"] > 18
-                  and 2.5 <= s["duration"] <= 20]
+                  and 2.0 <= s["duration"] <= 20 and plausible_text(s["text"], s["duration"])]
+        for s in usable:
+            s["audio"] = audio.tighten_pauses(s["audio"], WORK_SR)
+            s["duration"] = len(s["audio"]) / WORK_SR
         for s in usable:
             s["score"] = _score(s, median_db, for_reference=False)
             s["refScore"] = _score(s, median_db, for_reference=True)
@@ -334,7 +351,7 @@ def build_voice(job_id: str, name: str, files: list[str], progress: Progress) ->
         for n, s in enumerate(sorted(usable, key=lambda s: s["score"], reverse=True)):
             fname = f"segments/s{n + 1:04d}.wav"
             audio.write_wav(str(vdir / fname), s["audio"], WORK_SR)
-            lines.append(json.dumps({"audio": str(vdir / fname), "text": s["text"],
+            lines.append(json.dumps({"audio": str(vdir / fname), "text": s["text"], "source": s["src"],
                                      "ref_audio": str(vdir / candidates[0]["file"])}, ensure_ascii=False))
         (vdir / "dataset.jsonl").write_text("\n".join(lines), encoding="utf-8")
 
@@ -426,7 +443,10 @@ def synthesize(voice_id: str, text: str, speed: float = 1.0, pause_ms: int = 0,
     spoken = normalize_pt(text) if settings["normalizeNumbers"] else text.strip()
     n_takes = max(1, min(5, int(takes or settings["takes"])))
     verify = bool(settings["verify"])
-    gen = {"temperature": float(settings["temperature"]), "top_p": float(settings["topP"])}
+    gen: dict[str, Any] = {"temperature": float(settings["temperature"]), "top_p": float(settings["topP"])}
+    adapter = vdir / str(v.get("adapter") or "-")
+    if adapter.is_file():  # voz treinada com todas as gravações (train_voice.py)
+        gen["adapter"] = str(adapter)
 
     parts: list[np.ndarray] = []
     intel_scores: list[float] = []

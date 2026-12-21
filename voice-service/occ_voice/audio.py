@@ -72,6 +72,80 @@ def trim_silence(x: np.ndarray, sr: int, thresh_db: float = -45.0, keep: float =
     return x[start:end]
 
 
+def _spectrum(x: np.ndarray, n: int, hop: int, win: np.ndarray) -> np.ndarray:
+    return np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, n)[::hop] * win).astype(np.complex64)
+
+
+def denoise(x: np.ndarray, sr: int, floor: float = 0.06, over: float = 2.8) -> np.ndarray:
+    """Tira chiado constante (microfone, ventoinha): aprende o ruído nas pausas e o subtrai.
+
+    O clone copia o chiado da gravação, então a limpeza vem antes de escolher referência e treinar.
+    """
+    n, hop = 1024, 256
+    if len(x) < sr // 2:
+        return x
+    win = np.hanning(n + 1)[:-1].astype(np.float32)
+    block = hop * 5000  # ~50 s por vez: gravações longas não estouram a memória
+    padded = np.pad(x, (n, n + hop))
+    starts = range(0, len(padded) - n + 1, block)
+    energy, frames = [], []
+    for s in starts:
+        p = np.abs(_spectrum(padded[s:s + block + n - hop], n, hop, win)) ** 2
+        energy.append(p.sum(1))
+        keep = energy[-1] <= np.percentile(energy[-1], 25)
+        frames.append((energy[-1][keep], p[keep]))
+    total = np.concatenate(energy)
+    real = total[total > total.max() * 1e-9]  # ignora silêncio digital
+    limit = np.percentile(real, 8)
+    quiet = [p[(e <= limit) & (e > total.max() * 1e-9)] for e, p in frames]
+    noise = np.concatenate(quiet).mean(0)
+    noise = np.convolve(np.pad(noise, 4, "edge"), np.ones(9) / 9, "valid")
+    out = np.zeros(len(padded) + n, np.float32)
+    for s in starts:
+        spec = _spectrum(padded[s:s + block + n - hop], n, hop, win)
+        p = np.pad(np.abs(spec) ** 2, ((1, 1), (2, 2)), "edge")  # suaviza: evita ruído "musical"
+        p = (p[:-2] + p[1:-1] + p[2:]) / 3
+        p = sum(p[:, k:p.shape[1] - 4 + k] for k in range(5)) / 5
+        gain = np.sqrt(np.maximum(1 - over * noise / (p + 1e-12), floor ** 2))
+        y = np.fft.irfft(spec * gain).astype(np.float32) * win
+        for i, frame in enumerate(y):
+            out[s + i * hop:s + i * hop + n] += frame
+    return (out / 1.5)[n:n + len(x)]  # 1.5 = soma das janelas de Hann² com 75% de sobreposição
+
+
+def apply_filters(x: np.ndarray, sr: int, filters: str) -> np.ndarray:
+    cmd = [ffmpeg_bin(), "-v", "error", "-nostdin", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-",
+           "-af", filters, "-ar", str(sr), "-f", "f32le", "-"]
+    return np.frombuffer(_run(cmd, x.astype(np.float32).tobytes()), dtype=np.float32).copy()
+
+
+def tighten_pauses(x: np.ndarray, sr: int, longest: float = 0.45, keep: float = 0.32) -> np.ndarray:
+    """Encurta os silêncios longos no meio da fala; pausas naturais curtas ficam como estão."""
+    db = frame_db(x, sr)
+    quiet = db < max(float(np.percentile(db, 90)) - 32.0, float(np.percentile(db, 5)) + 3.0)
+    hop = int(sr * 0.02)
+    parts: list[np.ndarray] = []
+    pos = i = 0
+    while i < len(quiet):
+        j = i
+        while j < len(quiet) and quiet[j]:
+            j += 1
+        if (j - i) * 0.02 > longest:
+            half = int(keep / 2 * sr)
+            a, b = i * hop + half, j * hop - half
+            head = x[pos:a].copy()
+            n = min(len(head), int(sr * 0.01))
+            tail = x[b - n:b]
+            if n and len(tail) == n:  # emenda suave, sem clique
+                ramp = np.linspace(0.0, 1.0, n, dtype=np.float32)
+                head[-n:] = head[-n:] * (1 - ramp) + tail * ramp
+            parts.append(head)
+            pos = b
+        i = max(j, i + 1)
+    parts.append(x[pos:])
+    return np.concatenate(parts)
+
+
 def normalize(x: np.ndarray, sr: int, target_db: float = -20.0, peak_db: float = -1.0) -> np.ndarray:
     """Nivela o volume da fala (RMS dos trechos com voz) com teto de pico."""
     db = frame_db(x, sr)
