@@ -168,10 +168,10 @@ function ProductionWorkspace({ script, initial }: { script: ScriptProject; initi
                     onClick={() => void commit({ ...p, approved: true, status: 'active' }).then(() => go('narration'))}><Icon name="check" size={14} /> Aprovar roteiro e começar</button>}
               </div>
             </div>
+            <div className="occ-flow-card"><ProfileSelection profile={p.profile} disabled={busy} onApply={(profile) => commit({ ...p, profile })} /></div>
             <details className="occ-flow-advanced">
-              <summary>Estilo do canal e ritmo da narração (opcional)</summary>
+              <summary>Ritmo da narração (opcional)</summary>
               <div className="occ-production-config">
-                <ProfileSelection profile={p.profile} disabled={busy} onApply={(profile) => commit({ ...p, profile })} />
                 <label>Ritmo usado para estimar a duração
                   <select value={p.wordsPerMinute} disabled={busy} onChange={(e) => void commit({ ...p, wordsPerMinute: Number(e.target.value) })}>
                     {[110, 125, 145, 160, 180].map((n) => <option key={n} value={n}>{n} palavras/min</option>)}

@@ -59,6 +59,7 @@ import { resourcePreviewPlugin } from "./resource-preview.ts";
 import { getKey } from "../keystore.ts";
 
 import { installSystemProxy } from '../net.ts';
+import { editStudyPlugin } from './edit-study.ts';
 import { requestShapeGatePlugin } from './request-shape-gate';
 import { systemFontsPlugin } from './system-fonts.ts';
 
@@ -106,6 +107,7 @@ export function serverPlugins(options: { projectStoreHttp?: boolean } = {}): Plu
     transcriptionPlugin(transcriptionOptions()),
     extractFramesPlugin(),
     sceneDetectionPlugin(),
+    editStudyPlugin(),
     autoGradePlugin(),
     mediaPreviewPlugin(),
     isolateVoicePlugin(),

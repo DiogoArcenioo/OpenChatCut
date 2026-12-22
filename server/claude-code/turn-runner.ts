@@ -330,6 +330,16 @@ function killTurnTree(child: ChildProcess): void {
   child.kill();
 }
 
+/** Plain prompt, or one stream-json user message when frames go with it. */
+export function claudeCodeInput(request: Pick<ClaudeCodeTurnRequest, 'prompt' | 'images'>): string {
+  if (!request.images?.length) return request.prompt;
+  const content = [
+    ...request.images.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
+    { type: 'text', text: request.prompt },
+  ];
+  return `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
+}
+
 /**
  * Runs one `claude -p` turn as a fresh subprocess, streaming translated
  * display events. Tool execution happens inside the CLI itself via the MCP
@@ -360,6 +370,7 @@ export async function runClaudeCodeTurn(
     const args = [
       '-p', ...(textOnly ? [] : [request.prompt]),
       '--output-format', 'stream-json',
+      ...(textOnly && request.images?.length ? ['--input-format', 'stream-json'] : []),
       '--include-partial-messages',
       '--verbose',
       '--mcp-config', mcpConfigPath,
@@ -421,7 +432,7 @@ export async function runClaudeCodeTurn(
       stderrTail = (stderrTail + chunk.toString('utf8')).slice(-4000);
     });
     child.stdin?.on('error', () => undefined);
-    child.stdin?.end(request.prompt, 'utf8');
+    child.stdin?.end(claudeCodeInput(request), 'utf8');
     try {
       for await (const rawLine of rl) {
         const line = rawLine.trim();

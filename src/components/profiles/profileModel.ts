@@ -1,4 +1,7 @@
 import { kvGet, kvSet } from '../../persist/sharedKv';
+import type { EditMeasures } from '../../../shared/edit-study';
+import type { DesignStyle } from '../../editor/designTypes';
+import { coverOf, paletteOf } from './profileLook';
 export type MediaSource = 'brave'|'pexels'|'pixabay'|'unsplash'|'freesound';
 export type MotionCreationMode='economy'|'balanced'|'creative'|'original';
 export const MOTION_MODES:ReadonlyArray<{id:MotionCreationMode;label:string;instruction:string}>=[
@@ -8,12 +11,18 @@ export const MOTION_MODES:ReadonlyArray<{id:MotionCreationMode;label:string;inst
  {id:'original',label:'Personalizado',instruction:'Crie cada motion especificamente para a cena; reutilize apenas primitivas técnicas, não animações prontas.'}
 ];
 export type MediaPolicy = 'real'|'mixed'|'generated';
+/** One thing the AI noticed about how a video is edited. */
+export interface StyleLesson { topic:string; text:string }
+/** A studied video. Only the findings are kept, never the video. */
+export interface StyleReference { id:string; title:string; url?:string; addedAt:number; measures:EditMeasures; summary:string; lessons:StyleLesson[] }
 export interface EditingProfile {
   id:string; name:string; channel:string; visualStyle:string; pacing:string;
   sceneSeconds:number; transitions:string; motionFrequency:'low'|'medium'|'high';
   motionStyle:string; motionCreationMode?:MotionCreationMode; font:string; colors:string; musicStyle:string; musicVolume:number;
   sfxStyle:string; sfxVolume:number; mediaPolicy:MediaPolicy; sources:MediaSource[];
   instructions:string; updatedAt:number;
+  /** The repertoire this style learned from, and what the videos have in common. */
+  references?:StyleReference[]; lessons?:StyleLesson[];
 }
 export const SOURCES:ReadonlyArray<{id:MediaSource;label:string}>=[{id:'brave',label:'Brave Search'},{id:'pexels',label:'Pexels'},{id:'pixabay',label:'Pixabay'},{id:'unsplash',label:'Unsplash'},{id:'freesound',label:'Freesound'}];
 export const PRESETS:ReadonlyArray<EditingProfile>=[
@@ -46,5 +55,24 @@ export function saveProfile(p:EditingProfile):Promise<EditingProfile[]>{
 export function removeProfile(id:string):Promise<EditingProfile[]>{return mutate(items=>items.filter(i=>i.id!==id));}
 export function profileSnapshot(p:EditingProfile):EditingProfile{return structuredClone(p);}
 export function profileInstructions(p:EditingProfile):string{
- return [`Perfil: ${p.name}`,`Canal: ${p.channel||'Não definido'}`,`Visual: ${p.visualStyle}`,`Ritmo: ${p.pacing}`,`Cena média: ${p.sceneSeconds}s`,`Transições: ${p.transitions}`,`Motion graphics: ${p.motionFrequency} — ${p.motionStyle}`,`Criação de motions: ${MOTION_MODES.find(m=>m.id===(p.motionCreationMode??'creative'))?.instruction}`,`Fonte: ${p.font}`,`Cores: ${p.colors}`,`Trilha: ${p.musicStyle} (volume relativo ${p.musicVolume}%)`,`SFX: ${p.sfxStyle} (volume relativo ${p.sfxVolume}%)`,`Mídias: ${p.mediaPolicy}`,`Fontes preferidas: ${p.sources.join(', ')}`,`Instruções adicionais: ${p.instructions}`].join('\n');
+ return [`Perfil: ${p.name}`,`Canal: ${p.channel||'Não definido'}`,`Visual: ${p.visualStyle}`,`Ritmo: ${p.pacing}`,`Cena média: ${p.sceneSeconds}s`,`Transições: ${p.transitions}`,`Motion graphics: ${p.motionFrequency} — ${p.motionStyle}`,`Criação de motions: ${MOTION_MODES.find(m=>m.id===(p.motionCreationMode??'creative'))?.instruction}`,`Fonte: ${p.font}`,`Cores: ${p.colors}`,`Trilha: ${p.musicStyle} (volume relativo ${p.musicVolume}%)`,`SFX: ${p.sfxStyle} (volume relativo ${p.sfxVolume}%)`,`Mídias: ${p.mediaPolicy}`,`Fontes preferidas: ${p.sources.join(', ')}`,`Instruções adicionais: ${p.instructions}`,...learnedLines(p)].join('\n');
+}
+function learnedLines(p:EditingProfile):string[]{
+ const refs=p.references??[];
+ if(!refs.length)return [];
+ const range=(pick:(m:EditMeasures)=>number,unit:string)=>{const v=refs.map(r=>pick(r.measures));const [a,b]=[Math.min(...v),Math.max(...v)];return a===b?`${a}${unit}`:`${a} a ${b}${unit}`;};
+ return [
+  `Medido em ${refs.length} vídeo(s) de referência: ${range(m=>m.cutsPerMinute,' cortes/min')}; plano típico de ${range(m=>Math.round(m.medianShotMs/100)/10,' s')}; na abertura, plano de ${range(m=>Math.round(m.openingShotMs/100)/10,' s')}`,
+  ...(p.lessons??[]).map(l=>`Como edita — ${l.topic}: ${l.text}`),
+ ];
+}
+/** The same style in the form a video project carries, which the editor's AI follows on every edit. */
+export function profileDesignStyle(p:EditingProfile):DesignStyle{
+ const palette=paletteOf(p.colors);const {text}=coverOf(p.colors);
+ const accents=palette.slice(1).filter(c=>c!==text);
+ return {
+  colors:palette.length?[{role:'background',value:palette[0]!},{role:'text',value:text},...accents.map((value,i)=>({role:i?`accent ${i+1}`:'accent',value}))]:[],
+  fonts:p.font.trim()?[{role:'heading',family:p.font.trim()}]:[],
+  styleGuide:profileInstructions(p),
+ };
 }

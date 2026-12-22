@@ -189,7 +189,10 @@ function threadStartParams(request: CodexTurnRequest, registration: ToolRegistra
 function turnStartParams(threadId: string, request: CodexTurnRequest): Record<string, unknown> {
   return {
     threadId,
-    input: [{ type: 'text', text: request.prompt, text_elements: [] }],
+    input: [
+      { type: 'text', text: request.prompt, text_elements: [] },
+      ...(request.images ?? []).map((image) => ({ type: 'image', url: `data:image/jpeg;base64,${image}` })),
+    ],
     approvalPolicy: 'never',
     ...(request.reasoningEffort?.trim() ? { effort: request.reasoningEffort.trim() } : {}),
   };

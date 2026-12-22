@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ensureFont } from '../../fonts/googleFonts';
-import { FONT_CATALOG, isLoadableFontFamily } from '../../fonts/googleFontCatalog';
+import { FONT_CATALOG } from '../../fonts/googleFontCatalog';
 import { Icon } from '../icons';
 import { PRESETS, SOURCES, MOTION_MODES, freshProfile, loadProfiles, saveProfile, removeProfile, profileSnapshot, profileInstructions, validateProfile, type EditingProfile } from './profileModel';
-import { coverFont, coverOf, paletteOf, withColor } from './profileLook';
+import { paletteOf, withColor } from './profileLook';
+import { ProfileCover, StylePicker } from './ProfileCover';
+import { EditStudy, Lessons } from './EditStudy';
+import { sceneSecondsOf } from './styleLearning';
 import './profiles.css';
 
 const MOTION = [{ id: 'low', label: 'Pouco' }, { id: 'medium', label: 'Médio' }, { id: 'high', label: 'Bastante' }] as const;
 const MEDIA = [{ id: 'real', label: 'Só reais' }, { id: 'mixed', label: 'Reais e geradas' }, { id: 'generated', label: 'Mais geradas' }] as const;
-const PARTS = [{ id: 'look', label: 'Visual' }, { id: 'pace', label: 'Ritmo' }, { id: 'sound', label: 'Som' }, { id: 'ai', label: 'Instruções para a IA' }] as const;
+const PARTS = [{ id: 'look', label: 'Visual' }, { id: 'pace', label: 'Ritmo' }, { id: 'sound', label: 'Som' }, { id: 'ai', label: 'Instruções para a IA' }, { id: 'refs', label: 'Repertório' }] as const;
 type Part = typeof PARTS[number]['id'];
 type Patch = <K extends keyof EditingProfile>(key: K, value: EditingProfile[K]) => void;
 
@@ -25,26 +27,10 @@ function useProfiles() {
   return { profiles, setProfiles, ready, message, setMessage };
 }
 
-/** The channel's look at a glance: its colours, and its name set in its own font. */
-function ProfileCover({ profile, small }: { profile: EditingProfile; small?: boolean }) {
-  const { background, text, chips } = coverOf(profile.colors);
-  useEffect(() => {
-    const family = profile.font.trim();
-    // Offline, the cover simply keeps the interface font.
-    if (family && isLoadableFontFamily(family)) void ensureFont(family, 700).catch(() => undefined);
-  }, [profile.font]);
-  return (
-    <div className="occ-cover" data-small={small || undefined} style={{ background, color: text }}>
-      <strong style={{ fontFamily: coverFont(profile.font) }}>{profile.name || 'Sem nome'}</strong>
-      <span className="occ-cover-chips" aria-hidden="true">{chips.map((c, i) => <i key={i} style={{ background: c }} />)}</span>
-    </div>
-  );
-}
-
 function ProfileFacts({ profile: p }: { profile: EditingProfile }) {
   return (
     <dl className="occ-facts">
-      <div><dt>Cada cena</dt><dd>{p.sceneSeconds} s</dd></div>
+      <div><dt>Cada cena</dt><dd>{p.sceneSeconds.toLocaleString('pt-BR')} s</dd></div>
       <div><dt>Motion</dt><dd>{MOTION.find((m) => m.id === p.motionFrequency)?.label}</dd></div>
       <div><dt>Imagens</dt><dd>{MEDIA.find((m) => m.id === p.mediaPolicy)?.label}</dd></div>
     </dl>
@@ -54,6 +40,8 @@ function ProfileFacts({ profile: p }: { profile: EditingProfile }) {
 export function ProfileManager() {
   const { profiles, setProfiles, ready, message, setMessage } = useProfiles();
   const [draft, setDraft] = useState<{ value: EditingProfile; original: string; isNew: boolean }>();
+  // Studying videos: for a new style, or to teach the one being edited.
+  const [studying, setStudying] = useState<{ target?: EditingProfile }>();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
 
@@ -70,8 +58,17 @@ export function ProfileManager() {
     setMessage(''); setDraft(undefined);
   }
 
+  if (studying) {
+    return <EditStudy target={studying.target} onCancel={() => setStudying(undefined)}
+      onReview={(value) => {
+        setStudying(undefined);
+        // Keep the original, so leaving still warns that what was learned is unsaved.
+        if (studying.target && draft) setDraft({ ...draft, value }); else setDraft({ value, original: '', isNew: true });
+      }}
+      onSaved={(items) => { setStudying(undefined); setProfiles(items); setMessage('Estilo salvo. Ele já aparece ao criar um projeto.'); }} />;
+  }
   if (draft) {
-    return <ProfileForm profile={draft.value} isNew={draft.isNew} busy={busy} message={message}
+    return <ProfileForm onTeach={() => setStudying({ target: draft.value })} profile={draft.value} isNew={draft.isNew} busy={busy} message={message}
       onChange={(value) => setDraft({ ...draft, value })} onCancel={close}
       onSave={() => void run(() => saveProfile(draft.value), 'Perfil salvo.')} />;
   }
@@ -81,10 +78,11 @@ export function ProfileManager() {
       <div className="occ-profiles-head">
         <h2 className="occ-section-title">Seus perfis</h2>
         <span role="status">{message}</span>
-        <button className="occ-btn occ-btn--primary" disabled={!ready || busy} onClick={() => open(freshProfile(), true)}><Icon name="plus" size={15} /> Criar perfil</button>
+        <button className="occ-btn" disabled={!ready || busy} onClick={() => open(freshProfile(), true)}><Icon name="plus" size={15} /> Criar do zero</button>
+        <button className="occ-btn occ-btn--primary" disabled={!ready || busy} onClick={() => { setMessage(''); setStudying({}); }}><Icon name="film" size={15} /> Aprender com um vídeo</button>
       </div>
       {ready && mine.length === 0 && (
-        <div className="occ-profiles-empty"><strong>Você ainda não tem um perfil</strong><p>Crie um do zero ou comece por um dos modelos prontos.</p></div>
+        <div className="occ-profiles-empty"><strong>Você ainda não tem um perfil</strong><p>Envie um vídeo com a edição que você gosta e a IA aprende o estilo. Também dá para criar do zero ou usar um modelo pronto.</p></div>
       )}
       <div className="occ-profile-grid">
         {mine.map((p) => (
@@ -93,6 +91,7 @@ export function ProfileManager() {
             <div className="occ-profile-body">
               {p.channel && p.channel !== p.name && <span className="occ-profile-channel">{p.channel}</span>}
               <p>{p.visualStyle}</p>
+              {!!p.references?.length && <span className="occ-profile-learned"><Icon name="film" size={14} /> Aprendido com {p.references.length === 1 ? '1 vídeo' : `${p.references.length} vídeos`}</span>}
               <ProfileFacts profile={p} />
               <div className="occ-profile-actions">
                 <button className="occ-btn" disabled={busy} onClick={() => open(profileSnapshot(p), false)}><Icon name="pencil" size={14} /> Editar</button>
@@ -151,8 +150,8 @@ function Palette({ colors, onChange }: { colors: string; onChange: (colors: stri
   );
 }
 
-function ProfileForm({ profile: p, isNew, busy, message, onChange, onCancel, onSave }: { profile: EditingProfile; isNew: boolean; busy: boolean; message: string; onChange: (p: EditingProfile) => void; onCancel: () => void; onSave: () => void }) {
-  const [part, setPart] = useState<Part>('look');
+function ProfileForm({ profile: p, isNew, busy, message, onChange, onCancel, onSave, onTeach }: { onTeach: () => void; profile: EditingProfile; isNew: boolean; busy: boolean; message: string; onChange: (p: EditingProfile) => void; onCancel: () => void; onSave: () => void }) {
+  const [part, setPart] = useState<Part>(p.references?.length ? 'refs' : 'look');
   const patch: Patch = (key, value) => onChange({ ...p, [key]: value });
   const problem = validateProfile(p);
   const mode = MOTION_MODES.find((m) => m.id === (p.motionCreationMode ?? 'creative'));
@@ -190,7 +189,7 @@ function ProfileForm({ profile: p, isNew, busy, message, onChange, onCancel, onS
               <Choice label="Tipo de imagem" value={p.mediaPolicy} options={MEDIA} onChange={(v) => patch('mediaPolicy', v)} />
             </>}
             {part === 'pace' && <>
-              <Field label={`Duração média de cada cena: ${p.sceneSeconds} s`}><input type="range" min={1} max={60} value={p.sceneSeconds} onChange={(e) => patch('sceneSeconds', Number(e.target.value))} /></Field>
+              <Field label={`Duração média de cada cena: ${p.sceneSeconds.toLocaleString('pt-BR')} s`}><input type="range" min={1} max={60} step={0.5} value={p.sceneSeconds} onChange={(e) => patch('sceneSeconds', Number(e.target.value))} /></Field>
               {long('pacing', 'Ritmo da edição')}
               {long('transitions', 'Transições')}
               <Choice label="Quanto motion usar" value={p.motionFrequency} options={MOTION} onChange={(v) => patch('motionFrequency', v)} />
@@ -212,6 +211,23 @@ function ProfileForm({ profile: p, isNew, busy, message, onChange, onCancel, onS
                 ))}</div>
               </div>
             </>}
+            {part === 'refs' && <>
+              {p.lessons?.length ? <div className="occ-field"><span>Como este estilo edita</span><Lessons lessons={p.lessons} /></div>
+                : <p className="occ-form-empty">Este estilo ainda não aprendeu com nenhum vídeo. Mostre uma edição que você gosta e a IA completa o resto.</p>}
+              {!!p.references?.length && <div className="occ-field"><span>Vídeos estudados</span>
+                <ul className="occ-refs">{p.references.map((r) => (
+                  <li key={r.id}>
+                    <div>{r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.title}</a> : <strong>{r.title}</strong>}
+                      <small>{r.measures.cutsPerMinute.toLocaleString('pt-BR')} cortes por minuto</small></div>
+                    <button type="button" className="occ-icon-btn occ-icon-btn--danger" title="Tirar do repertório" aria-label={`Tirar ${r.title} do repertório`} onClick={() => {
+                      const references = p.references!.filter((other) => other.id !== r.id);
+                      onChange({ ...p, references, ...(references.length ? { sceneSeconds: sceneSecondsOf(references) } : { lessons: [] }) });
+                    }}><Icon name="trash" size={15} /></button>
+                  </li>
+                ))}</ul>
+              </div>}
+              <button type="button" className="occ-btn occ-teach" onClick={onTeach}><Icon name="plus" size={15} /> {p.references?.length ? 'Ensinar com mais um vídeo' : 'Ensinar com um vídeo'}</button>
+            </>}
           </div>
         </fieldset>
         <aside className="occ-form-preview" aria-label="Prévia do perfil">
@@ -222,10 +238,17 @@ function ProfileForm({ profile: p, isNew, busy, message, onChange, onCancel, onS
   );
 }
 
-export function ProfileSelection({profile,disabled,onApply}:{profile?:EditingProfile;disabled:boolean;onApply:(profile:EditingProfile|undefined)=>Promise<void>}){
- const {profiles,ready,message}=useProfiles();const [choice,setChoice]=useState('');const [preview,setPreview]=useState(false);
- const all=[...PRESETS,...profiles];const selected=all.find(p=>p.id===choice);
- return <div className="occ-profile-selection"><strong>Perfil de edição</strong><p>{profile?'Aplicado: '+profile.name:'Nenhum perfil aplicado.'} A produção mantém uma cópia das regras para evitar alterações inesperadas.</p>
- <div className="occ-profile-row"><select aria-label="Selecionar perfil" value={choice} disabled={disabled||!ready} onChange={e=>setChoice(e.target.value)}><option value="">Escolher perfil</option>{all.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="occ-btn" disabled={disabled||!selected} onClick={()=>{if(selected)void onApply(profileSnapshot(selected));}}>Aplicar</button>{profile&&<button className="occ-btn" disabled={disabled} onClick={()=>void onApply(undefined)}>Remover</button>}</div>
- {profile&&<><button className="occ-btn" type="button" onClick={()=>setPreview(v=>!v)}>{preview?'Ocultar regras':'Ver regras aplicadas'}</button>{preview&&<pre>{profileInstructions(profile)}</pre>}</>}<small>{message||'Edite os perfis na tela inicial.'}</small></div>;
+/** The style a production follows: applied as soon as it is picked. */
+export function ProfileSelection({ profile, disabled, onApply }: { profile?: EditingProfile; disabled: boolean; onApply: (profile: EditingProfile | undefined) => Promise<void> }) {
+  const { profiles, ready, message } = useProfiles();
+  const [preview, setPreview] = useState(false);
+  return (
+    <div className="occ-profile-selection">
+      <strong>Estilo de edição</strong>
+      <StylePicker profiles={profiles} value={profile?.id ?? ''} disabled={disabled || !ready} onChange={(next) => void onApply(next && profileSnapshot(next))} />
+      <small>{message || (profile ? `Esta produção segue uma cópia de “${profile.name}”. Se você mudar o estilo depois, escolha de novo para atualizar.` : 'A IA usa o estilo para escolher imagens, ritmo e motions.')}</small>
+      {profile && <button className="occ-btn" type="button" onClick={() => setPreview((v) => !v)}>{preview ? 'Esconder regras' : 'Ver regras do estilo'}</button>}
+      {profile && preview && <pre>{profileInstructions(profile)}</pre>}
+    </div>
+  );
 }

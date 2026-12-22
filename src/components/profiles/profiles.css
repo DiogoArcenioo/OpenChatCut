@@ -79,3 +79,69 @@
   .occ-form-pair { grid-template-columns: 1fr; }
   .occ-profiles-head { flex-wrap: wrap; }
 }
+
+.occ-cover-none { background: var(--cc-panel-alt); color: var(--cc-text-muted); }
+.occ-profile-learned { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--cc-accent); }
+
+/* Style picker: covers as radio buttons */
+.occ-style-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.occ-style-option { position: relative; display: block; cursor: pointer; }
+.occ-style-option input { position: absolute; inset: 0; width: 100% !important; height: 100% !important; margin: 0 !important; opacity: 0; cursor: pointer; z-index: 1; }
+.occ-style-option .occ-cover { width: 100%; min-height: 92px; height: 92px; padding: 11px 12px; border-radius: 9px; box-shadow: 0 0 0 1px var(--cc-border); }
+.occ-style-option .occ-cover strong { font-size: 16.5px; -webkit-line-clamp: 2; }
+.occ-style-option input:checked + .occ-cover { box-shadow: 0 0 0 2px var(--cc-panel), 0 0 0 5px var(--cc-accent); }
+.occ-style-option input:focus-visible + .occ-cover { outline: 2px solid var(--cc-accent); outline-offset: 6px; }
+.occ-style-option input:disabled { cursor: default; }
+
+/* Studying videos */
+.occ-study { display: grid; gap: 20px; max-width: 860px; }
+.occ-study .occ-profiles-head { margin: 0; }
+.occ-study-source { display: grid; gap: 14px; padding: 22px; border: 1.5px dashed var(--cc-border-light); border-radius: 14px; background: var(--cc-panel); }
+.occ-study-source[data-dragging] { border-color: var(--cc-accent); background: rgba(var(--cc-accent-rgb), 0.08); }
+.occ-study-source p, .occ-study-note { margin: 0; color: var(--cc-text-muted); }
+.occ-study-link { display: flex; gap: 10px; }
+.occ-study-link input { flex: 1; }
+.occ-study-file { padding: 0; font: inherit; font-weight: 600; color: var(--cc-accent); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.occ-study-progress { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: center; }
+.occ-study-progress strong { grid-column: 1 / -1; color: var(--cc-text-strong); }
+.occ-study-progress progress { width: 100%; height: 10px; accent-color: var(--cc-accent); }
+.occ-study-reader { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 10px; background: var(--cc-panel-alt); }
+.occ-study-error { color: var(--cc-danger) !important; font-weight: 600; }
+.occ-study-result { display: grid; gap: 18px; padding: 22px; border: 1px solid var(--cc-border); border-radius: 14px; background: var(--cc-panel); }
+.occ-study-result header { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.occ-study-result h3 { margin: 0; font-size: 19px; line-height: 1.3; color: var(--cc-text-strong); }
+.occ-study-summary { margin: -8px 0 0; font-size: 16px; color: var(--cc-text); }
+.occ-measures { display: flex; align-items: end; justify-content: space-between; gap: 28px; flex-wrap: wrap; }
+.occ-measures .occ-facts { margin: 0; gap: 30px; }
+.occ-measures .occ-facts dd { font-size: 21px; }
+.occ-pace { flex: 1 1 220px; max-width: 340px; margin: 0; }
+.occ-pace > div { display: flex; align-items: end; gap: 4px; height: 48px; }
+.occ-pace i { flex: 1; border-radius: 3px 3px 0 0; background: var(--cc-accent); }
+.occ-pace figcaption { margin-top: 6px; font-size: 12.5px; color: var(--cc-text-dim); }
+.occ-lessons { display: grid; gap: 14px; margin: 0; }
+.occ-lessons > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; }
+.occ-lessons dt { font-weight: 650; color: var(--cc-text-strong); }
+.occ-lessons dd { margin: 0; color: var(--cc-text); max-width: 68ch; }
+.occ-study-sheets { display: grid; gap: 8px; }
+.occ-study-sheets summary { cursor: pointer; font-weight: 600; color: var(--cc-text-muted); }
+.occ-study-sheets img { display: block; width: 100%; margin-top: 10px; border-radius: 8px; }
+.occ-study-save { position: sticky; bottom: 0; display: flex; align-items: end; gap: 12px; padding: 16px 0; background: var(--cc-bg); }
+.occ-study-save .occ-field { flex: 1 1 280px; }
+
+.occ-refs { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.occ-refs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--cc-border); border-radius: 9px; }
+.occ-refs small { display: block; }
+.occ-refs a { color: var(--cc-accent); font-weight: 600; }
+.occ-form-empty { margin: 0; color: var(--cc-text-muted); }
+.occ-teach { justify-self: start; }
+
+.occ-new-project { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--cc-border); border-radius: 16px; color: var(--cc-text); background: var(--cc-panel); }
+.occ-new-project::backdrop { background: rgba(var(--cc-shadow-rgb), 0.5); }
+.occ-new-project form { display: grid; gap: 20px; padding: 24px 26px; }
+.occ-new-project h2 { margin: 0; font-size: 22px; color: var(--cc-text-strong); }
+.occ-new-project footer { display: flex; justify-content: flex-end; gap: 10px; }
+
+@media (max-width: 640px) {
+  .occ-lessons > div { grid-template-columns: 1fr; gap: 2px; }
+  .occ-study-link, .occ-study-reader, .occ-study-save { flex-direction: column; align-items: stretch; }
+}

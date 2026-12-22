@@ -50,6 +50,8 @@ export interface CodexAgentToolSpec {
 }
 
 export interface CodexTurnRequest {
+  /** JPEG frames (base64) sent along with the prompt. */
+  readonly images?: readonly string[];
   readonly requestId: string;
   readonly system: string;
   readonly prompt: string;

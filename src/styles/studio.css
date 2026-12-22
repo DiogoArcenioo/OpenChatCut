@@ -532,7 +532,8 @@ body { font-feature-settings: 'ss01', 'cv11'; }
 
 /* Profile picker inside a production */
 .occ-profile-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.occ-profile-selection { display: grid; gap: 10px; border-bottom: 1px solid var(--occ-line) !important; padding-bottom: 16px; }
+.occ-profile-selection { display: grid; gap: 10px; }
+.occ-profile-selection > .occ-btn { justify-self: start; }
 .occ-profile-selection select { width: 100%; min-width: 0; }
 .occ-profile-selection > strong { font-size: 13px; color: var(--cc-text-strong); }
 .occ-profile-selection > p { margin: 0; font-size: 12px; color: var(--cc-text-muted); line-height: 1.5; }

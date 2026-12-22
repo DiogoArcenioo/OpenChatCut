@@ -9,6 +9,7 @@ import type {
   ClaudeCodeTurnStreamEvent,
 } from '../../shared/claude-code-agent.ts';
 import { isClaudeCodeEffort } from '../../shared/claude-code-agent.ts';
+import { agentImages, IMAGE_TURN_BODY_LIMIT } from '../../shared/agent-images.ts';
 import { externalMcpToken } from '../editor-auth.ts';
 import {
   inspectClaudeCodeInstallation,
@@ -171,7 +172,10 @@ function parseClaudeCodeTurnRequest(body: Record<string, unknown>): ClaudeCodeTu
   if (body.reasoningEffort !== undefined && !isClaudeCodeEffort(body.reasoningEffort)) {
     throw new HttpError(400, 'reasoningEffort is invalid');
   }
+  const images = agentImages(body.images);
+  if (images === null) throw new HttpError(400, 'images are invalid');
   return {
+    ...(images?.length ? { images } : {}),
     requestId: shortString(body.requestId, 'requestId', 128),
     system: typeof body.system === 'string' ? body.system.slice(0, 1024 * 1024) : '',
     prompt: shortString(body.prompt, 'prompt', 2 * 1024 * 1024),
@@ -266,7 +270,7 @@ async function handleClaudeCodeRequest(req: IncomingMessage, res: ServerResponse
   if (path === '/status' && req.method === 'GET') return sendJson(res, 200, await claudeCodeStatus());
   if (path === '/models' && req.method === 'GET') return sendJson(res, 200, await claudeCodeModels());
   if (path === '/turn' && req.method === 'POST') return streamTurn(req, res, await readJson(req));
-  if (path === '/write' && req.method === 'POST') return streamTurn(req, res, await readJson(req, 768 * 1024), true);
+  if (path === '/write' && req.method === 'POST') return streamTurn(req, res, await readJson(req, IMAGE_TURN_BODY_LIMIT), true);
   const known = ['/status', '/models', '/turn', '/write'];
   if (known.includes(path)) throw new HttpError(405, 'method not allowed');
   throw new HttpError(404, 'not found');

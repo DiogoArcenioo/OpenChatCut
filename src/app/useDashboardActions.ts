@@ -3,17 +3,18 @@ import { purgeProjectCascade } from '../persist/mediaCleanup';
 import {
   createProject,
   duplicateProject,
-  randomProjectName,
   renameProject,
 } from '../persist/projectStore';
 import { buildProjectExport, importProjectPackage } from '../persist/projectTransfer';
+import type { NewProject } from '../components/dashboard/NewProjectDialog';
+import { profileDesignStyle } from '../components/profiles/profileModel';
 import { emptyProjectDoc, navigateTo } from './appShell';
 
 type Translate = (zh: string, params?: Record<string, string | number>) => string;
 
 export interface DashboardActions {
   onOpen: (id: string) => void;
-  onNew: () => Promise<void>;
+  onNew: (project: NewProject) => Promise<void>;
   onRename: (id: string, name: string) => Promise<void>;
   onDuplicate: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -64,8 +65,9 @@ export function useDashboardActions(refresh: () => Promise<void>): DashboardActi
   const t = useT();
   return {
     onOpen: (id) => navigateTo(`#/editor/${id}`),
-    onNew: async () => {
-      const project = await createProject(randomProjectName(), emptyProjectDoc());
+    onNew: async ({ name, style }) => {
+      const doc = emptyProjectDoc();
+      const project = await createProject(name, style ? { ...doc, designStyle: profileDesignStyle(style) } : doc);
       await refresh();
       navigateTo(`#/editor/${project.id}`);
     },

@@ -11,6 +11,7 @@ import type {
   CodexTurnRequest,
   CodexTurnStreamEvent,
 } from '../../shared/codex-agent.ts';
+import { agentImages, IMAGE_TURN_BODY_LIMIT } from '../../shared/agent-images.ts';
 import { getKey } from '../keystore.ts';
 import {
   CodexAppServerClient,
@@ -25,7 +26,7 @@ import {
 } from '../codex/installation.ts';
 import { codexTurnManager } from '../codex/turn-manager.ts';
 
-const JSON_BODY_LIMIT = 4 * 1024 * 1024;
+const JSON_BODY_LIMIT = IMAGE_TURN_BODY_LIMIT;
 const TOOL_RESULT_BODY_LIMIT = 32 * 1024 * 1024;
 const MODEL_LIST_TIMEOUT_MS = 6_000;
 const ACCOUNT_READ_TIMEOUT_MS = 8_000;
@@ -336,7 +337,10 @@ export function parseCodexTurnRequest(body: Record<string, unknown>): CodexTurnR
   }
   const savedEffort = reasoningEffort(getKey('CODEX_REASONING_EFFORT').trim()) ?? '';
   const resolvedEffort = hasRequestedEffort ? requestedEffort : savedEffort;
+  const images = agentImages(body.images);
+  if (images === null) throw new HttpError(400, 'images are invalid');
   return {
+    ...(images?.length ? { images } : {}),
     requestId: shortString(body.requestId, 'requestId', 128),
     system: shortString(body.system, 'system', 1024 * 1024),
     prompt: shortString(body.prompt, 'prompt', 2 * 1024 * 1024),

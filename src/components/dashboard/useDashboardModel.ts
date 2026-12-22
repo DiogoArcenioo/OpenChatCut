@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, ty
 import { getAgentModelSnapshot, subscribeAgentModels, type AgentModelSnapshot } from '../../agent/model-selection';
 import { useT } from '../../i18n/locale';
 import { loadProject, loadProjectThumb, saveProjectThumb } from '../../persist/projectStore';
+import type { NewProject } from './NewProjectDialog';
 import type { ProjectMeta } from '../../persist/projectStoreCoordinators';
 
 export interface DashboardProps {
   projects: ProjectMeta[];
   onOpen: (id: string) => void;
-  onNew: () => void;
+  onNew: (project: NewProject) => Promise<void>;
   onRename: (id: string, name: string) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => Promise<void>;

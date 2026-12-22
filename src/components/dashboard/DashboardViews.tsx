@@ -2,6 +2,7 @@ import { GuidedHelp } from '../help/GuidedHelp';
 import { ProfileManager } from '../profiles/EditingProfiles';
 import { ScriptProjects } from '../scripts/ScriptWorkspace';
 import { VoiceCloner } from '../production/VoiceCloner';
+import { NewProjectDialog } from './NewProjectDialog';
 import { takeHomeSection } from './homeSection';
 import { Suspense, useEffect, useState } from 'react';
 import type { ProjectMeta } from '../../persist/projectStoreCoordinators';
@@ -164,10 +165,12 @@ function ProjectCard({ project, props, model }: { project: ProjectMeta; props: D
 
 function ProjectGrid({ props, model }: { props: DashboardProps; model: DashboardModel }) {
   const t = useT();
+  const [creating, setCreating] = useState(false);
   return (
     <>
+      {creating && <NewProjectDialog onCreate={props.onNew} onClose={() => setCreating(false)} />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(232px, 1fr))', alignItems: 'start', gap: 16 }}>
-        <button onClick={props.onNew} style={newCard} className="occ-new-tile" title={t('新建工程')}>
+        <button onClick={() => setCreating(true)} style={newCard} className="occ-new-tile" title={t('新建工程')}>
           <span className="occ-new-tile-icon"><Icon name="plus" size={18} /></span>
           <span style={{ fontSize: 13, fontWeight: 550 }}>{t('新建工程')}</span>
         </button>

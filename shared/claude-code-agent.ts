@@ -32,6 +32,8 @@ export interface ClaudeCodeAgentModelsResponse {
 }
 
 export interface ClaudeCodeTurnRequest {
+  /** JPEG frames (base64) for a text-only turn to look at. */
+  readonly images?: readonly string[];
   readonly requestId: string;
   readonly system: string;
   readonly prompt: string;
