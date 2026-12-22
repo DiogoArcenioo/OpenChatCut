@@ -1,6 +1,8 @@
 
 import { ProductionRoute } from './components/production/ProductionWorkspace';
 import { ScriptRoute } from './components/scripts/ScriptWorkspace';
+import { useLayoutEffect } from 'react';
+import { applySurface } from './skins';
 import { useT } from './i18n/locale';
 import {
   useAgentBackendSync,
@@ -14,6 +16,8 @@ import { useUiScaleShortcuts } from './hooks/useUiScaleShortcuts';
 export default function App() {
   const t = useT();
   const route = useAppRoute();
+  const surface = route.name === 'editor' ? 'editor' : 'system';
+  useLayoutEffect(() => applySurface(surface), [surface]);
   useAgentBackendSync();
   // No warmup where the editor can't open (insecure context, see editorAccess).
   useInferenceWarmup(route.name === 'editor' && window.isSecureContext);

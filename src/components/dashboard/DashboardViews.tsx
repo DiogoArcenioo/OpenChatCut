@@ -15,7 +15,7 @@ import {
   McpGuideDialog, MediaCleanupDialog, SettingsDialog, ShortcutsDialog,
 } from './dashboardDialogs';
 import { useDashboardDialogPrefetch } from './dashboardDialogLoaders';
-import { SkinPicker } from '../settings/SkinPicker';
+import { ModeToggle } from '../settings/ModeToggle';
 import { LocaleToggle } from '../TopBar';
 import {
   card, importBtn, miniBtn, modelSetupButton, modelSetupCard, modelSetupIcon,
@@ -73,7 +73,7 @@ export function DashboardTitlebarContent({ model }: { model: DashboardModel }) {
         <button onClick={() => model.setDialog('mcp', true)} data-tip={t('外部 Agent 接入 (MCP)')} aria-label={t('外部 Agent 接入 (MCP)')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="plug" size={16} /></button>
         <button onClick={() => model.setDialog('shortcuts', true)} data-tip={t('编辑快捷键')} aria-label={t('编辑快捷键')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="keyboard" size={16} /></button>
         <LocaleToggle />
-        <SkinPicker />
+        <ModeToggle />
         <button onClick={() => model.setDialog('settings', true)} data-tip={t('设置 · API 密钥')} aria-label={t('设置 · API 密钥')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="sliders" size={16} /></button>
       </span>
     </>
@@ -188,11 +188,11 @@ const HOME_SECTIONS = [
 ] as const;
 type HomeSection = typeof HOME_SECTIONS[number]['id'];
 
-const HOME_HEADLINES: Record<HomeSection, { kicker: string; title: string; text: string }> = {
-  scripts: { kicker: 'Sala de roteiro', title: 'Do roteiro ao corte final', text: 'Escreva, aprove os capítulos e envie para a central de produção.' },
-  video: { kicker: 'Ilha de edição', title: 'Projetos de vídeo', text: 'Abra um projeto na timeline ou comece um novo do zero.' },
-  profiles: { kicker: 'Identidade visual', title: 'Perfis de edição', text: 'Defina ritmo, tipografia, trilha e motion de cada canal.' },
-  voices: { kicker: 'Estúdio de voz', title: 'Clonador de voz', text: 'Crie uma voz a partir de gravações e use na narração dos vídeos. Tudo roda no seu computador.' },
+const HOME_HEADLINES: Record<HomeSection, { title: string; text: string }> = {
+  scripts: { title: 'Do roteiro ao corte final', text: 'Escreva, aprove os capítulos e envie para a central de produção.' },
+  video: { title: 'Projetos de vídeo', text: 'Abra um projeto na timeline ou comece um novo do zero.' },
+  profiles: { title: 'Perfis de edição', text: 'Cada canal com sua cara. O perfil diz para a IA como editar os vídeos dele.' },
+  voices: { title: 'Clonador de voz', text: 'Crie uma voz a partir de gravações e use na narração dos vídeos. Tudo roda no seu computador.' },
 };
 
 export function DashboardContent({ props, model }: { props: DashboardProps; model: DashboardModel }) {
@@ -228,7 +228,6 @@ export function DashboardContent({ props, model }: { props: DashboardProps; mode
         <div className="occ-home-inner">
           <header className="occ-home-hero">
             <div>
-              <span className="occ-kicker">{headline.kicker}</span>
               <h1>{headline.title}</h1>
               <p>{headline.text}</p>
             </div>

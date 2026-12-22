@@ -1,0 +1,85 @@
+/*
+ * The friendly layer: every screen except the editor (home, scripts, production).
+ * Paper-like surfaces, a rounder typeface, sentence case and larger text.
+ * Colours come from SYSTEM_MODES in skins.ts, so light and dark share this file.
+ */
+@font-face { font-family: 'Figtree'; src: url('/fonts/Figtree-Variable-ext.woff2') format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0100-02FF, U+1E00-1EFF, U+20A0-20C0; }
+@font-face { font-family: 'Figtree'; src: url('/fonts/Figtree-Variable.woff2') format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212; }
+
+html[data-cc-surface='system'] {
+  --occ-sans: Figtree, system-ui, -apple-system, sans-serif;
+  --occ-mono: var(--occ-sans);
+  --occ-line: var(--cc-border);
+  --occ-radius-control: 8px;
+  --occ-radius-card: 12px;
+  --occ-rail: var(--cc-panel);
+  --occ-raise: 0 6px 16px -8px rgba(var(--cc-shadow-rgb), 0.35);
+}
+html[data-cc-surface='system'] :is(.occ-home, .occ-production, .occ-script-workspace) { font-size: 14.5px; line-height: 1.5; }
+
+/* Buttons and fields: comfortable to hit, no inner shine. */
+html[data-cc-surface='system'] .occ-btn,
+html[data-cc-surface='system'] .occ-step-footer button { height: 38px; padding: 0 15px; font-size: 14px; font-weight: 600; box-shadow: none; background: var(--cc-panel); }
+html[data-cc-surface='system'] .occ-btn:hover:not(:disabled) { background: var(--cc-panel-alt); }
+html[data-cc-surface='system'] .occ-btn--accent-ghost { background: var(--occ-accent-soft); color: var(--cc-accent); box-shadow: none; }
+html[data-cc-surface='system'] .occ-writing-actions .occ-btn { height: 34px; padding: 0 12px; }
+html[data-cc-surface='system'] :is(.occ-home, .occ-production) :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), select, textarea) { font-size: 14px; min-height: 38px; background: var(--cc-panel); }
+html[data-cc-surface='system'] .occ-home .occ-search input { width: 230px; }
+
+.occ-mode-toggle {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; white-space: nowrap;
+  font: 600 13px/1 var(--occ-sans); color: var(--cc-text-muted);
+  background: transparent; border: 1px solid var(--cc-border); border-radius: 8px; cursor: pointer;
+}
+.occ-mode-toggle:hover { color: var(--cc-text-strong); background: var(--cc-panel-alt); }
+.occ-mode-toggle:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+
+/* Home */
+html[data-cc-surface='system'] .occ-home-nav button { padding: 9px 10px; }
+html[data-cc-surface='system'] .occ-home-nav button:hover { background: var(--cc-panel-alt); }
+html[data-cc-surface='system'] .occ-home-nav button[aria-current='page'] { background: var(--occ-accent-soft); border-color: transparent; box-shadow: none; }
+html[data-cc-surface='system'] .occ-home-nav button[aria-current='page']::before { display: none; }
+html[data-cc-surface='system'] .occ-home-nav-icon { background: transparent; box-shadow: none; }
+html[data-cc-surface='system'] .occ-home-nav button[aria-current='page'] .occ-home-nav-icon { background: transparent !important; color: var(--cc-accent) !important; }
+html[data-cc-surface='system'] .occ-home-nav-text b { font-size: 14px; }
+html[data-cc-surface='system'] .occ-home-nav-text small { font-size: 12.5px; }
+html[data-cc-surface='system'] :is(.occ-home-nav-label, .occ-panel-label, .occ-appbar-title small) { font-size: 12.5px; font-weight: 600; }
+html[data-cc-surface='system'] .occ-home-rail-help { background: var(--cc-bg); font-size: 13.5px; }
+html[data-cc-surface='system'] .occ-home-hero { align-items: center; border-bottom: 0; padding-bottom: 0; margin-bottom: 30px; }
+html[data-cc-surface='system'] .occ-home-hero h1 { margin: 0 0 6px; font-size: 32px; font-weight: 750; letter-spacing: -0.02em; }
+html[data-cc-surface='system'] .occ-home-hero p { font-size: 15.5px; }
+html[data-cc-surface='system'] .occ-section-title { font-size: 18px; letter-spacing: -0.01em; }
+html[data-cc-surface='system'] .occ-help-trigger { height: 34px; font-size: 13.5px !important; }
+html[data-cc-surface='system'] .occ-help-glyph { background: var(--cc-gold) !important; color: #2b2204 !important; }
+html[data-cc-surface='system'] .occ-writing-open strong { font-size: 15.5px; }
+html[data-cc-surface='system'] .occ-writing-open small { font-size: 13px; }
+html[data-cc-surface='system'] .occ-writing-grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+html[data-cc-surface='system'] .occ-writing-actions { background: transparent; }
+
+/* Scripts and production */
+html[data-cc-surface='system'] .occ-appbar { background: var(--cc-panel) !important; backdrop-filter: none; min-height: 58px; }
+html[data-cc-surface='system'] .occ-appbar-title strong { font-size: 15px; }
+html[data-cc-surface='system'] .occ-tool { font-size: 13.5px; }
+html[data-cc-surface='system'] .occ-outline-item { font-size: 14px; }
+html[data-cc-surface='system'] .occ-script-scroll { background: var(--cc-bg); }
+html[data-cc-surface='system'] .occ-script-paper { box-shadow: 0 0 0 1px rgba(var(--cc-shadow-rgb), 0.12), 0 12px 30px -18px rgba(var(--cc-shadow-rgb), 0.5) !important; background: #fff !important; }
+html[data-cc-surface='system'] .occ-script-block { font-size: 16.5px; }
+html[data-cc-surface='system'] .occ-script-chapter { font-size: 19px !important; letter-spacing: -0.01em; text-transform: none; color: #2456c7 !important; }
+html[data-cc-surface='system'] .occ-statusbar { font-size: 13px; min-height: 34px; }
+html[data-cc-surface='system'] .occ-quest-label b { font-size: 14px; }
+html[data-cc-surface='system'] .occ-quest-label small { font-size: 12.5px; }
+html[data-cc-surface='system'] .occ-quest-mission { font-size: 15.5px; }
+html[data-cc-surface='system'] .occ-production-chapter > span { font-size: 14.5px; }
+html[data-cc-surface='system'] .occ-production-chapter small { font-size: 13px; }
+html[data-cc-surface='system'] .occ-step-footer small { font-size: 13px; letter-spacing: 0; }
+html[data-cc-surface='system'][data-cc-skin='claro'] .occ-production audio { filter: none; }
+html[data-cc-surface='system'] .occ-empty { background: var(--cc-panel); }
+
+@media (max-width: 900px) {
+  html[data-cc-surface='system'] .occ-home-hero h1 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-cc-surface='system'] :is(.occ-dashboard-panel, .occ-stage-panel, .occ-quest-node) { animation: none !important; }
+}
+html[data-cc-surface='system'] .occ-quest-ring { background: conic-gradient(var(--cc-accent) 0% var(--pct), var(--cc-border) var(--pct)); }
+.occ-production button.occ-mode-toggle:not([style]) { height: 34px; padding: 0 11px; font-size: 13px; color: var(--cc-text-muted); background: transparent; border-radius: 8px; }

@@ -1,1 +1,81 @@
-/* Styles live in src/styles/studio.css (Studio Noir layer). */
+/* Profile manager (home). The picker inside a production is styled in studio.css. */
+.occ-profiles-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.occ-profiles-head [role='status'] { margin-left: auto; font-size: 13.5px; color: var(--cc-text-dim); }
+.occ-profiles-empty { padding: 26px; border-radius: 12px; background: var(--cc-panel); border: 1px dashed var(--cc-border-light); }
+.occ-profiles-empty strong { font-size: 16px; color: var(--cc-text-strong); }
+.occ-profiles-empty p { margin: 4px 0 0; color: var(--cc-text-muted); }
+
+/* Cover */
+.occ-cover { position: relative; display: flex; align-items: flex-end; width: 100%; height: 172px; padding: 18px 20px; box-sizing: border-box; text-align: left; overflow: hidden; }
+.occ-cover strong { max-width: 82%; font-size: 34px; line-height: 1.05; font-weight: 700; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.occ-cover-chips { position: absolute; top: 0; right: 18px; display: flex; gap: 5px; }
+.occ-cover-chips i { width: 20px; height: 44px; border-radius: 0 0 4px 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.occ-cover[data-small] { width: 200px; height: auto; min-height: 124px; flex-shrink: 0; padding: 14px; }
+.occ-cover[data-small] strong { font-size: 21px; max-width: 100%; }
+.occ-cover[data-small] .occ-cover-chips { right: 12px; }
+.occ-cover[data-small] .occ-cover-chips i { width: 14px; height: 26px; }
+
+/* Cards */
+.occ-profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 22px; }
+.occ-profile-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--cc-panel); border: 1px solid var(--cc-border); }
+.occ-profile-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.occ-profile-open:focus-visible { outline: 3px solid var(--cc-accent); outline-offset: -3px; }
+.occ-profile-body { display: flex; flex-direction: column; flex: 1; gap: 12px; padding: 16px 20px 14px; }
+.occ-profile-body > p, .occ-preset p { margin: 0; color: var(--cc-text-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.occ-profile-channel { font-weight: 650; color: var(--cc-text-strong); }
+.occ-facts { display: flex; gap: 22px; margin: auto 0 0; }
+.occ-facts dt { font-size: 12.5px; color: var(--cc-text-dim); }
+.occ-facts dd { margin: 0; font-weight: 650; color: var(--cc-text-strong); }
+.occ-profile-actions { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+
+.occ-presets-title { margin: 40px 0 16px !important; }
+.occ-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 16px; }
+.occ-preset { display: flex; overflow: hidden; border-radius: 12px; background: var(--cc-panel); border: 1px solid var(--cc-border); }
+.occ-preset > div:last-child { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+
+/* Form */
+.occ-form-columns { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+.occ-profile-form fieldset { min-width: 0; margin: 0; padding: 0; border: 1px solid var(--cc-border); border-radius: 14px; background: var(--cc-panel); }
+.occ-form-tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--cc-border); overflow-x: auto; }
+.occ-form-tabs button { padding: 14px 12px 12px; font: inherit; font-weight: 600; white-space: nowrap; color: var(--cc-text-dim); background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+.occ-form-tabs button:hover { color: var(--cc-text-strong); }
+.occ-form-tabs button[aria-selected='true'] { color: var(--cc-text-strong); border-bottom-color: var(--cc-accent); }
+.occ-form-tabs button:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: -2px; border-radius: 6px; }
+.occ-form-part { display: grid; gap: 22px; padding: 22px; }
+.occ-form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.occ-home .occ-field { display: grid; gap: 7px; min-width: 0; color: var(--cc-text); }
+.occ-field > span:first-child { font-weight: 600; }
+.occ-field small, .occ-form-note { font-size: 13px; color: var(--cc-text-dim); }
+.occ-form-note { margin-top: -14px; }
+.occ-field :is(input:not([type='color']):not([type='radio']):not([type='checkbox']), textarea) { width: 100%; }
+.occ-field input[type='range'] { height: 24px; margin: 0; }
+.occ-choice { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.occ-choice label { position: relative; cursor: pointer; }
+.occ-choice input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.occ-choice span { display: block; padding: 8px 14px; border: 1px solid var(--cc-border); border-radius: 8px; color: var(--cc-text-muted); }
+.occ-choice label:hover span { border-color: var(--cc-border-light); }
+.occ-choice input:checked + span { color: var(--cc-accent); font-weight: 650; border-color: var(--cc-accent); background: rgba(var(--cc-accent-rgb), 0.1); }
+.occ-choice input:focus-visible + span { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+.occ-palette { display: flex; flex-wrap: wrap; gap: 10px; }
+.occ-swatch { position: relative; }
+.occ-home .occ-swatch input[type='color'] { display: block; width: 52px; height: 52px; min-height: 0; padding: 0 !important; border: 1px solid var(--cc-border-light); border-radius: 10px; overflow: hidden; cursor: pointer; background: none; }
+.occ-swatch input::-webkit-color-swatch-wrapper { padding: 0; }
+.occ-swatch input::-webkit-color-swatch { border: 0; }
+.occ-swatch button { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; color: var(--cc-text); background: var(--cc-panel); border: 1px solid var(--cc-border-light); cursor: pointer; opacity: 0; }
+.occ-swatch:hover button, .occ-swatch button:focus-visible { opacity: 1; }
+@media (hover: none) { .occ-swatch button { opacity: 1; } }
+.occ-swatch-add { display: grid; place-items: center; width: 52px; height: 52px; border: 1px dashed var(--cc-border-light); border-radius: 10px; color: var(--cc-text-muted); background: none; cursor: pointer; }
+.occ-swatch-add:hover { color: var(--cc-text-strong); background: var(--cc-panel-alt); }
+.occ-sources { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.occ-sources label { display: inline-flex; align-items: center; gap: 8px; }
+.occ-sources input { margin: 0 !important; }
+.occ-form-preview { position: sticky; top: 20px; }
+
+@media (max-width: 1100px) { .occ-form-columns { grid-template-columns: 1fr; } .occ-form-preview { position: static; order: -1; } }
+@media (max-width: 640px) {
+  .occ-profile-grid, .occ-presets { grid-template-columns: 1fr; }
+  .occ-preset { flex-direction: column; }
+  .occ-cover[data-small] { width: 100%; }
+  .occ-form-pair { grid-template-columns: 1fr; }
+  .occ-profiles-head { flex-wrap: wrap; }
+}

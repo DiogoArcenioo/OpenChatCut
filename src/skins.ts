@@ -51,14 +51,13 @@ export interface SkinDef {
 }
 
 // Graphite = default skin (consistent with the look and feel before the skin-changing system was implemented).
-// "Studio Noir": neutral graphite panels framed by a near-black gutter (pro NLE
-// look) with a neon sky-blue → violet signature accent. The solid accent is the
-// gradient's midpoint; studio.css paints the full gradient and its glow.
+// Neutral graphite panels framed by a near-black gutter (the look every pro NLE
+// uses) with one flat blue accent, the dark-surface sibling of the system's blue.
 const GRAPHITE: SkinTokens = {
   bg: '#0b0b0c', inset: '#121214', panel: '#19191b', panelAlt: '#222225', hover: '#2c2c30',
   border: '#2c2c30', borderLight: '#424248',
   text: '#e9e9ec', textMuted: '#b3b3ba', textDim: '#8a8a93', textStrong: '#ffffff',
-  accent: '#6b7cff', accentDeep: '#5a4fe0', accentRgb: '107,124,255', onAccent: '#ffffff',
+  accent: '#4f7df0', accentDeep: '#3c66d6', accentRgb: '79,125,240', onAccent: '#ffffff',
   inkRgb: '255,255,255', shadowRgb: '0,0,0', colorScheme: 'dark',
   gold: '#e9c45c', select: '#38bdf8', success: '#3db57f', danger: '#ec6a5e',
   tlTrack: '#141416', tlSidePanel: '#19191b',
@@ -141,7 +140,46 @@ export const SKINS: readonly SkinDef[] = [
   },
 ];
 
+// The editor is always dark, like every other video editor; its skin picker only
+// offers these.
+export const EDITOR_SKINS: readonly SkinDef[] = SKINS.filter((s) => s.tokens.colorScheme === 'dark');
+
+// ── System modes ──
+// Everything outside the editor (home, scripts, production) has its own light
+// and dark mode: paper, ballpoint blue and sticky-note yellow. The dark one is a
+// soft slate, deliberately not the editor's near-black.
+export type SystemMode = 'claro' | 'escuro';
+export const SYSTEM_MODES: readonly (SkinDef & { id: SystemMode })[] = [
+  {
+    id: 'claro', nameZh: '浅色',
+    tokens: {
+      ...GRAPHITE,
+      bg: '#f3f5f7', inset: '#f3f5f7', panel: '#ffffff', panelAlt: '#edf0f3', hover: '#e3e8ed',
+      border: '#d5dce3', borderLight: '#a9b4bf',
+      text: '#29323a', textMuted: '#4a5661', textDim: '#626e79', textStrong: '#151b21',
+      accent: '#2456c7', accentDeep: '#1b44a3', accentRgb: '36,86,199', onAccent: '#ffffff',
+      inkRgb: '21,27,33', shadowRgb: '38,52,70', colorScheme: 'light',
+      gold: '#ffd35c', select: '#2456c7', success: '#1d7f53', danger: '#c0352a',
+      tlTrack: '#e3e8ed', tlSidePanel: '#edf0f3',
+    },
+  },
+  {
+    id: 'escuro', nameZh: '深色',
+    tokens: {
+      ...GRAPHITE,
+      bg: '#272b30', inset: '#22262a', panel: '#31363c', panelAlt: '#3b4148', hover: '#474e56',
+      border: '#474e56', borderLight: '#69727c',
+      text: '#eceef0', textMuted: '#c5cbd1', textDim: '#a8b0b8', textStrong: '#ffffff',
+      accent: '#8fb4ff', accentDeep: '#6f9af2', accentRgb: '143,180,255', onAccent: '#132040',
+      shadowRgb: '10,13,17',
+      gold: '#ffd35c', select: '#8fb4ff', success: '#6cc79b', danger: '#ff9187',
+      tlTrack: '#22262a', tlSidePanel: '#31363c',
+    },
+  },
+];
+
 const STORAGE_KEY = 'cc.skin';
+const MODE_KEY = 'cc.mode';
 export const DEFAULT_SKIN = 'graphite';
 
 const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -155,7 +193,7 @@ function skinBlock(tokens: SkinTokens): string {
 /** CSS text of all skins::root = default skin, the rest are covered by data-cc-skin.*/
 export function buildSkinsCss(): string {
   const base = SKINS.find((s) => s.id === DEFAULT_SKIN) ?? SKINS[0];
-  const overrides = SKINS.filter((s) => s.id !== base.id)
+  const overrides = [...SKINS, ...SYSTEM_MODES].filter((s) => s.id !== base.id)
     .map((s) => `html[data-cc-skin='${s.id}'] {\n${skinBlock(s.tokens)}\n}`)
     .join('\n');
   return `:root {\n${skinBlock(base.tokens)}\n}\n${overrides}\n` +
@@ -166,16 +204,40 @@ export function buildSkinsCss(): string {
 export function getSkin(): string {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && SKINS.some((s) => s.id === saved)) return saved;
+    if (saved && EDITOR_SKINS.some((s) => s.id === saved)) return saved;
   } catch { /* If storage is not available, use the default*/ }
   return DEFAULT_SKIN;
 }
 
+/** Until the user picks a mode, follow the computer's own setting. */
+export function getSystemMode(): SystemMode {
+  try {
+    const saved = localStorage.getItem(MODE_KEY);
+    if (saved === 'claro' || saved === 'escuro') return saved;
+  } catch { /* If storage is not available, follow the computer*/ }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+}
+
+export type Surface = 'system' | 'editor';
+
+/** Paints the screen being shown: the editor with its dark skin, the rest with the system mode. */
+export function applySurface(surface: Surface): void {
+  const root = document.documentElement;
+  root.dataset.ccSurface = surface;
+  const id = surface === 'system' ? getSystemMode() : getSkin();
+  if (id === DEFAULT_SKIN) delete root.dataset.ccSkin;
+  else root.dataset.ccSkin = id;
+}
+
 export function applySkin(id: string): void {
-  const skin = SKINS.some((s) => s.id === id) ? id : DEFAULT_SKIN;
-  if (skin === DEFAULT_SKIN) delete document.documentElement.dataset.ccSkin;
-  else document.documentElement.dataset.ccSkin = skin;
+  const skin = EDITOR_SKINS.some((s) => s.id === id) ? id : DEFAULT_SKIN;
   try { localStorage.setItem(STORAGE_KEY, skin); } catch { /* neglect*/ }
+  applySurface('editor');
+}
+
+export function applySystemMode(mode: SystemMode): void {
+  try { localStorage.setItem(MODE_KEY, mode); } catch { /* neglect*/ }
+  applySurface('system');
 }
 
 /** Boot injection (main.tsx rendering pre-tuning): Create a style sheet + apply persistent skin to avoid flashing default colors.*/
@@ -186,5 +248,7 @@ export function initSkins(): void {
     style.textContent = buildSkinsCss();
     document.head.appendChild(style);
   }
-  applySkin(getSkin());
+  const isEditor = window.location.hash.startsWith('#/editor/')
+    || new URLSearchParams(window.location.search).has('transcript-window');
+  applySurface(isEditor ? 'editor' : 'system');
 }

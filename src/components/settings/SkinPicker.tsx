@@ -1,10 +1,10 @@
 // Skin selector: brush button + drop-down card, row = three-color point (bottom/panel/accent)
 // Preview + name + check mark. The switch takes effect immediately (applySkin changes to <html data-cc-skin>),
-// localStorage is persistent; TopBar is shared with Dashboard header.
+// localStorage is persistent; only the editor uses it; the other screens use ModeToggle.
 import { useState } from 'react';
 import { theme, themeAlpha } from '../../theme';
 import { useT } from '../../i18n/locale';
-import { SKINS, applySkin, getSkin } from '../../skins';
+import { EDITOR_SKINS, applySkin, getSkin } from '../../skins';
 import { Icon } from '../icons';
 
 export function SkinPicker() {
@@ -25,7 +25,7 @@ export function SkinPicker() {
           <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 120 }} />
           <div role="menu" aria-label={t('皮肤')} style={pop}>
             <div style={head}>{t('皮肤')}</div>
-            {SKINS.map((s) => {
+            {EDITOR_SKINS.map((s) => {
               const active = current === s.id;
               return (
                 <button key={s.id} type="button" role="menuitemradio" aria-checked={active} onClick={() => pick(s.id)}

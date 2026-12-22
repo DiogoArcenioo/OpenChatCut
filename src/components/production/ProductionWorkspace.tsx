@@ -3,6 +3,7 @@ import { navigateTo } from '../../app/appShell';
 import { kvGetFresh } from '../../persist/sharedKv';
 import { Icon, type IconName } from '../icons';
 import { readScript, type ScriptProject } from '../scripts/scriptProjects';
+import { ModeToggle } from '../settings/ModeToggle';
 import { GuidedHelp } from '../help/GuidedHelp';
 import type { GuideId } from '../help/guideContent';
 import { chaptersOf, durationLabel, initialProduction, readProduction, replaceSource, saveProduction, selectedWords, sourceChanged, type Chapter, type Production } from './productionModel';
@@ -105,6 +106,7 @@ function ProductionWorkspace({ script, initial }: { script: ScriptProject; initi
         <button className="occ-icon-btn" title="Projetos" aria-label="Projetos" disabled={busy} onClick={() => navigateTo('#/')}><Icon name="home" size={15} /></button>
         <span className="occ-appbar-divider" />
         <span className="occ-appbar-title"><small>Produção</small><strong>{p.source.title || 'Sem título'}</strong></span>
+        <ModeToggle />
         <GuidedHelp screen={step} label="Como funciona" />
         <span role="status" className="occ-save-state" data-state={busy ? 'saving' : saved ? 'saved' : 'idle'}>{busy ? 'Salvando…' : saved ? 'Salvo' : ''}</span>
         <button className="occ-btn" disabled={busy} onClick={() => navigateTo(`#/script/${script.id}`)}><Icon name="pencil" size={13} /> Editar roteiro</button>

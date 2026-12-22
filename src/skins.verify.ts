@@ -3,7 +3,10 @@
 // textMuted/panel ≥ 4.5, onAccent/accent ≥ 4.5 (WCAG AA).
 // `npx tsx src/skins.verify.ts`
 import assert from 'node:assert/strict';
-import { DEFAULT_SKIN, SKINS, buildSkinsCss } from './skins';
+import { DEFAULT_SKIN, EDITOR_SKINS, SKINS as EDITOR_REGISTRY, SYSTEM_MODES, buildSkinsCss } from './skins';
+
+// The system modes go through the same integrity and contrast gates as the skins.
+const SKINS = [...EDITOR_REGISTRY, ...SYSTEM_MODES];
 
 function luminance(hex: string): number {
   const f = (c: number): number => {
@@ -35,6 +38,9 @@ function mixHex(foreground: string, background: string, foregroundWeight: number
 assert.ok(SKINS.length >= 2, '至少默认 + 1 套');
 assert.equal(new Set(SKINS.map((s) => s.id)).size, SKINS.length, '皮肤 id 唯一');
 assert.ok(SKINS.some((s) => s.id === DEFAULT_SKIN), '默认皮肤必须在注册表里');
+assert.ok(EDITOR_SKINS.length > 0 && EDITOR_SKINS.every((s) => s.tokens.colorScheme === 'dark'), 'the editor is always dark');
+assert.ok(EDITOR_SKINS.some((s) => s.id === DEFAULT_SKIN), 'the default skin must be available in the editor');
+assert.deepEqual(SYSTEM_MODES.map((s) => s.tokens.colorScheme), ['light', 'dark'], 'one light and one dark system mode');
 for (const s of SKINS) {
   assert.ok(/^[a-z]+$/.test(s.id), `${s.id}: id 小写字母`);
   assert.ok(s.nameZh.trim().length > 0, `${s.id}: 有中文名`);
