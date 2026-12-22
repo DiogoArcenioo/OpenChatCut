@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { theme } from '../../theme';
 import { BrandMark, Icon, OpenChatCutWordmark } from '../icons';
@@ -72,14 +73,17 @@ function ChatHeader({ controller }: { controller: ChatPanelController }) {
   </div>;
 }
 
+const VISIBLE_STARTERS = 3;
+
 function ChatOnboarding({ controller }: { controller: ChatPanelController }) {
+  const [allStarters, setAllStarters] = useState(false);
   const { composer, t } = controller;
   return <div className="cc-chat-onboarding">
     <div className="cc-chat-onboarding-kicker">{t('从这里开工')}</div>
     <h2>{t('从一个剪辑目标开始')}</h2>
     <p>{t('选择工作流，或直接描述你想得到的成片。')}</p>
     <div className="cc-chat-starter-list">
-      {EMPTY_PROJECT_STARTERS.map((starter) => (
+      {(allStarters ? EMPTY_PROJECT_STARTERS : EMPTY_PROJECT_STARTERS.slice(0, VISIBLE_STARTERS)).map((starter) => (
         <button type="button" key={starter.label} onClick={() => {
           composer.setInput(t(starter.prompt));
           requestAnimationFrame(() => composer.taRef.current?.focus());
@@ -92,6 +96,7 @@ function ChatOnboarding({ controller }: { controller: ChatPanelController }) {
         </button>
       ))}
     </div>
+    <button type="button" className="cc-bar-btn cc-starter-more" aria-expanded={allStarters} onClick={() => setAllStarters((v) => !v)}>{allStarters ? 'Ver menos ideias' : 'Ver mais ideias'}</button>
   </div>;
 }
 
@@ -252,7 +257,7 @@ function ComposerInput({ controller }: { controller: ChatPanelController }) {
 
 function ComposerSection({ controller }: { controller: ChatPanelController }) {
   return <div style={{ padding: 12, borderTop: `0.5px solid ${theme.border}`, minWidth: 0, flexShrink: 0, boxSizing: 'border-box' }}>
-    <QuickActionSelect controller={controller} />
+    {controller.agent.messages.length > 0 && <QuickActionSelect controller={controller} />}
     <ComposerInput controller={controller} />
   </div>;
 }

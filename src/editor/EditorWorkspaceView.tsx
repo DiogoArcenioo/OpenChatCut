@@ -18,6 +18,8 @@ import { useWorkspaceDialogPrefetch } from './workspaceDialogLoaders';
 export interface EditorWorkspaceViewProps {
   gridTemplateColumns: string;
   gridTemplateRows: string;
+  mediaOpen: boolean;
+  timelineOpen: boolean;
   topBar: ComponentProps<typeof TopBar>;
   exportDialog: ComponentProps<typeof ExportDialog> | null;
   designStylePanel: ComponentProps<typeof DesignStylePanel> | null;
@@ -38,8 +40,9 @@ export interface EditorWorkspaceViewProps {
 
 
 function renderLibrary(props: EditorWorkspaceViewProps) {
+  // Hidden, not unmounted: imports in progress and the open tab survive.
   return (
-    <div style={{ gridColumn: 3, gridRow: 2, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
+    <div style={{ gridColumn: 3, gridRow: 2, minHeight: 0, minWidth: 0, overflow: 'hidden', visibility: props.mediaOpen ? undefined : 'hidden', padding: props.mediaOpen ? undefined : 0 }}>
       <LibraryPanel {...props.libraryPanel} />
     </div>
   );
@@ -68,6 +71,7 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
   return (
     <div
       className="cc-editor-shell"
+      data-timeline={props.timelineOpen ? undefined : 'hidden'}
       style={{
         display: 'grid',
         gridTemplateColumns: props.gridTemplateColumns,
@@ -95,11 +99,11 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
       </div>
       {renderLibrary(props)}
       <div style={{ gridColumn: 4, gridRow: 2 }}>
-        <Divider onResize={props.onResizeLibrary} />
+        {props.mediaOpen && <Divider onResize={props.onResizeLibrary} />}
       </div>
       {renderPreview(props)}
       <div style={{ gridColumn: '3 / -1', gridRow: 3 }}>
-        <Divider orientation="horizontal" onResize={props.onResizeTimeline} />
+        {props.timelineOpen && <Divider orientation="horizontal" onResize={props.onResizeTimeline} />}
       </div>
       {renderTimeline(props)}
       <AppToastHost />

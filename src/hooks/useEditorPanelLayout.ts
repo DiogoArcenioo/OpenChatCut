@@ -1,17 +1,19 @@
 import { usePersistedState } from './usePersistedState';
 
 const HEADER_HEIGHT = 41;
-const COLLAPSED_CHAT_WIDTH = 46;
+const COLLAPSED_CHAT_WIDTH = 0;
 const BASELINE_WIDTH = 1463;
 const BASELINE_CONTENT_HEIGHT = 761;
 
 const DEFAULT_CHAT_RATIO = 356 / BASELINE_WIDTH;
 const DEFAULT_LIBRARY_RATIO = 406 / BASELINE_WIDTH;
-const DEFAULT_TIMELINE_RATIO = 350 / BASELINE_CONTENT_HEIGHT;
+const DEFAULT_TIMELINE_RATIO = 250 / BASELINE_CONTENT_HEIGHT;
+/** With the timeline hidden, its playback bar stays. */
+const TRANSPORT_HEIGHT = 54;
 const MIN_CHAT_RATIO = 320 / BASELINE_WIDTH;
 const MIN_LIBRARY_RATIO = 176 / BASELINE_WIDTH;
 const MIN_PREVIEW_RATIO = 280 / BASELINE_WIDTH;
-const MIN_TIMELINE_RATIO = 260 / BASELINE_CONTENT_HEIGHT;
+const MIN_TIMELINE_RATIO = 200 / BASELINE_CONTENT_HEIGHT;
 const MIN_UPPER_RATIO = 300 / BASELINE_CONTENT_HEIGHT;
 
 function clamp(value: number, min: number, max: number): number {
@@ -56,7 +58,11 @@ function normalizeRatios(chat: number, library: number, timeline: number) {
   };
 }
 
+export interface PanelToggle { open: boolean; toggle: () => void }
+
 export interface EditorPanelLayout {
+  media: PanelToggle;
+  timeline: PanelToggle;
   gridTemplateColumns: string;
   gridTemplateRows: string;
   resizeChat: (delta: number) => void;
@@ -69,6 +75,10 @@ export interface EditorPanelLayout {
  * then react to both window resizing and browser zoom without a JS resize loop.
  */
 export function useEditorPanelLayout(chatCollapsed: boolean): EditorPanelLayout {
+  // The AI does most of the editing, so a project opens with the chat, the video
+  // and a slim timeline; the media library is one click away.
+  const [mediaOpen, setMediaOpen] = usePersistedState('cc.mediaPanelOpen', false);
+  const [timelineOpen, setTimelineOpen] = usePersistedState('cc.timelinePanelOpen', true);
   const [storedChatRatio, setChatRatio] = usePersistedState(
     'openchatcut.chatRatio.ui-v2',
     DEFAULT_CHAT_RATIO,
@@ -78,7 +88,7 @@ export function useEditorPanelLayout(chatCollapsed: boolean): EditorPanelLayout 
     DEFAULT_LIBRARY_RATIO,
   );
   const [storedTimelineRatio, setTimelineRatio] = usePersistedState(
-    'openchatcut.timelineRatio.ui-v2',
+    'openchatcut.timelineRatio.ui-v3',
     DEFAULT_TIMELINE_RATIO,
   );
 
@@ -89,8 +99,10 @@ export function useEditorPanelLayout(chatCollapsed: boolean): EditorPanelLayout 
   );
 
   const chatTrack = chatCollapsed ? `${COLLAPSED_CHAT_WIDTH}px` : `${chatRatio * 100}vw`;
-  const gridTemplateColumns = `${chatTrack} 0 ${libraryRatio * 100}vw 0 minmax(0, 1fr)`;
-  const gridTemplateRows = `${HEADER_HEIGHT}px minmax(0, ${1 - timelineRatio}fr) 0 minmax(0, ${timelineRatio}fr)`;
+  const gridTemplateColumns = `${chatTrack} 0 ${mediaOpen ? `${libraryRatio * 100}vw` : '0px'} 0 minmax(0, 1fr)`;
+  const gridTemplateRows = !timelineOpen
+    ? `${HEADER_HEIGHT}px minmax(0, 1fr) 0 ${TRANSPORT_HEIGHT}px`
+    : `${HEADER_HEIGHT}px minmax(0, ${1 - timelineRatio}fr) 0 minmax(0, ${timelineRatio}fr)`;
 
   const resizeChat = (delta: number) => setChatRatio((current) => roundRatio(clamp(
     finiteRatio(current, DEFAULT_CHAT_RATIO) + delta / viewportWidth(),
@@ -111,5 +123,7 @@ export function useEditorPanelLayout(chatCollapsed: boolean): EditorPanelLayout 
     1 - MIN_UPPER_RATIO,
   )));
 
-  return { gridTemplateColumns, gridTemplateRows, resizeChat, resizeLibrary, resizeTimeline };
+  const media = { open: mediaOpen, toggle: () => setMediaOpen((v) => !v) };
+  const timeline = { open: timelineOpen, toggle: () => setTimelineOpen((v) => !v) };
+  return { media, timeline, gridTemplateColumns, gridTemplateRows, resizeChat, resizeLibrary, resizeTimeline };
 }

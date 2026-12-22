@@ -11,6 +11,8 @@ import { Icon } from './icons';
 import { TopBarIconButton } from './TopBarIconButton';
 
 interface GenerationActivityProps {
+  /** Top-bar copy: stays out of the way until something is running or needs a retry. */
+  onlyWhenActive?: boolean;
   projectId: string;
   onResume?: () => Promise<void>;
 }
@@ -67,7 +69,7 @@ function retryClassLabel(retryClass: TrackedJob['retryClass'], t: Translate): st
   }[retryClass];
 }
 
-export function GenerationActivity({ projectId, onResume }: GenerationActivityProps) {
+export function GenerationActivity({ projectId, onResume, onlyWhenActive }: GenerationActivityProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [jobs, setJobs] = useState<TrackedJob[]>([]);
@@ -96,6 +98,7 @@ export function GenerationActivity({ projectId, onResume }: GenerationActivityPr
     }
   };
 
+  if (onlyWhenActive && activeCount === 0 && !open) return null;
   return (
     <>
       <TopBarIconButton

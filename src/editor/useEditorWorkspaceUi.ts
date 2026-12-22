@@ -112,7 +112,7 @@ export function useEditorWorkspacePanels({
 }: EditorWorkspacePanelsInput): EditorWorkspacePanels {
   const [chatCollapsed, setChatCollapsed] = usePersistedState('cc.chatCollapsed', false);
   const panelLayout = useEditorPanelLayout(chatCollapsed);
-  const [inspectorCollapsed, setInspectorCollapsed] = usePersistedState('cc.inspectorCollapsed', false);
+  const [inspectorCollapsed, setInspectorCollapsed] = usePersistedState('cc.inspectorCollapsed.v2', true);
   const addTemplate = useCallback((template: Tpl) => commands.addMotionGraphic(template), [commands]);
 
   return {

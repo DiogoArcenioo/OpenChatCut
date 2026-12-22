@@ -35,7 +35,7 @@ export function CapabilityBannerView({ t, missing, needsLocalModel, onOpenSettin
   );
   return <>
     {missing.length > 0 && <div className="cc-chat-capability-banner">
-      <span>{t('以下能力未配置，相关功能暂不可用：')}{names}</span>
+      <span title={names}>{t('以下能力未配置，相关功能暂不可用：')}{names}</span>
       <button type="button" onClick={() => onOpenSettings()}>{t('去设置配置')}</button>
       <button type="button" className="cc-chat-capability-banner-close" aria-label={t('关闭')}
         onClick={() => setDismissed(true)}>×</button>

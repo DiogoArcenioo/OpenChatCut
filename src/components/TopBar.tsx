@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { GuidedHelp } from './help/GuidedHelp';
 import { theme } from '../theme';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 import { ExportHistory } from './ExportHistory';
 import { GenerationActivity } from './GenerationActivity';
 import { SkinPicker } from './settings/SkinPicker';
@@ -10,6 +10,8 @@ import { ALL_LOCALES, getLocale, setLocale, useT } from '../i18n/locale';
 import { invokeAction, bindAction } from '../shortcuts/actionRegistry';
 import { DesktopWindowControls } from './DesktopWindowControls';
 import { TopBarIconButton } from './TopBarIconButton';
+import { TopBarMore } from './TopBarMore';
+import type { PanelToggle } from '../hooks/useEditorPanelLayout';
 
 // Lazy, like the dashboard's copy of this dialog. A static import here put the
 // whole MCP guide into the editor's eager chunk and made every lazy() built on
@@ -42,6 +44,8 @@ export function LocaleToggle() {
 interface TopBarProps {
   projectId: string;
   projectName: string;
+  /** Show/hide switches for the workspace panels. */
+  panels: Record<'chat' | 'media' | 'timeline', PanelToggle>;
   canUndo: boolean;
   canRedo: boolean;
   exporting?: boolean;
@@ -51,7 +55,13 @@ interface TopBarProps {
   onRename?: (name: string) => void;
 }
 
-export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, exportJobCount = 0, onHome, onRename, onResumeGeneration }: TopBarProps) {
+const PANELS: ReadonlyArray<{ id: 'chat' | 'media' | 'timeline'; label: string; icon: IconName }> = [
+  { id: 'chat', label: 'Chat da IA', icon: 'sparkles' },
+  { id: 'media', label: 'Mídias', icon: 'folder' },
+  { id: 'timeline', label: 'Timeline', icon: 'film' },
+];
+
+export function TopBar({ projectId, projectName, panels, canUndo, canRedo, exporting, exportJobCount = 0, onHome, onRename, onResumeGeneration }: TopBarProps) {
   const t = useT();
   const isMacDesktop = window.openChatCutDesktop?.platform === 'darwin';
   const [editing, setEditing] = useState(false);
@@ -74,6 +84,13 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
         <Icon name="home" size={16} />
       </button>
       <span style={{ width: 1, height: 20, background: theme.border, margin: '0 4px' }} />
+      <div className="cc-panel-switches" role="group" aria-label="Mostrar ou esconder painéis">
+        {PANELS.map(({ id, label, icon }) => (
+          <button key={id} type="button" className="cc-bar-btn" aria-pressed={panels[id].open} title={panels[id].open ? `Esconder ${label}` : `Mostrar ${label}`} onClick={panels[id].toggle}>
+            <Icon name={icon} size={15} /><span>{label}</span>
+          </button>
+        ))}
+      </div>
 
       {/* center: project title (no collaboration on local single machine, no collaborator users icon)*/}
       <div className="cc-topbar-title" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text }}>
@@ -88,21 +105,24 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
 
       <div className="cc-topbar-actions">
 
-      {/* right: undo · redo · shortcuts · history · layout · export · avatar */}
+      {/* right: undo · redo · what the AI changed · running jobs · help · more · export */}
       <TopBarIconButton icon="undo" label={t('撤销')} onClick={() => invokeAction('undo', undefined, 'toolbar')} disabled={!canUndo} />
       <TopBarIconButton icon="redo" label={t('重做')} onClick={() => invokeAction('redo', undefined, 'toolbar')} disabled={!canRedo} />
-      <GuidedHelp screen="editor" label="?"/>
-      <TopBarIconButton icon="keyboard" label={t('编辑快捷键')} onClick={() => invokeAction('keyboard-shortcuts', undefined, 'toolbar')} />
-      <TopBarIconButton icon="plug" label={t('外部 Agent 接入 (MCP)')} onClick={() => setMcpOpen(true)} />
       <span id="cc-agent-change-log-slot" style={{ display: 'contents' }} />
-      <TopBarIconButton icon="palette" label={t('设计风格(品牌)')} onClick={() => invokeAction('open-design', undefined, 'toolbar')} />
-      <SkinPicker />
-      <GenerationActivity projectId={projectId} onResume={onResumeGeneration} />
-      <TopBarIconButton icon="history" label={t('历史版本')} onClick={() => invokeAction('open-history', undefined, 'toolbar')} />
-      {/* self-contained: trigger + popover, global export history, zero props */}
-      <ExportHistory />
-      <LocaleToggle />
-      <TopBarIconButton icon="layoutPanel" label={t('切换面板布局')} onClick={() => invokeAction('toggle-layout', undefined, 'toolbar')} />
+      <GenerationActivity projectId={projectId} onResume={onResumeGeneration} onlyWhenActive />
+      <GuidedHelp screen="editor" label="?"/>
+      <TopBarMore>{(close) => <>
+        <TopBarIconButton icon="palette" label={t('设计风格(品牌)')} onClick={() => { close(); invokeAction('open-design', undefined, 'toolbar'); }} />
+        <TopBarIconButton icon="history" label={t('历史版本')} onClick={() => { close(); invokeAction('open-history', undefined, 'toolbar'); }} />
+        {/* self-contained: trigger + popover, global export history, zero props */}
+        <ExportHistory />
+        <GenerationActivity projectId={projectId} onResume={onResumeGeneration} />
+        <hr />
+        <TopBarIconButton icon="keyboard" label={t('编辑快捷键')} onClick={() => { close(); invokeAction('keyboard-shortcuts', undefined, 'toolbar'); }} />
+        <TopBarIconButton icon="plug" label={t('外部 Agent 接入 (MCP)')} onClick={() => { close(); setMcpOpen(true); }} />
+        <SkinPicker />
+        <LocaleToggle />
+      </>}</TopBarMore>
       <button onClick={() => invokeAction('open-export', undefined, 'toolbar')}
         className="cc-tip cc-tip-r cc-export-cta"
         data-tip={exporting ? t('查看后台导出任务') : t('导出 MP4')}
@@ -111,7 +131,6 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
         <Icon name="upload" size={13} strokeWidth={2.1} />
         {exporting ? t('{n} 个导出', { n: Math.max(1, exportJobCount) }) : t('导出')}
       </button>
-      <div title={t('账户')} className="cc-account-chip" aria-hidden="true" />
       </div>
       {/* No fallback: a dialog that is still loading shows nothing, exactly as it
           did before it was opened — the same treatment the other overlays get. */}

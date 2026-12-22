@@ -7,6 +7,7 @@ import { Icon, type IconName } from '../icons';
 import { ASPECT_PRESETS, captionTrackEntries, type TimelineState } from '../../editor/types';
 import type { EditorCommands } from '../../editor/store';
 import { useT } from '../../i18n/locale';
+import { usePersistedState } from '../../hooks/usePersistedState';
 import { useFocusReturn } from '../../hooks/useFocusReturn';
 import { invokeAction } from '../../shortcuts/actionRegistry';
 import { MIN_TIME_ZOOM, fmt, type EditMode } from './timelineUtil';
@@ -140,14 +141,24 @@ export function TimelineToolbar({
   const [sceneDetectionOpen, setSceneDetectionOpen] = useState(false);
   const [motionTrackingOpen, setMotionTrackingOpen] = useState(false);
   const modalFocus = useFocusReturn();
+  // Off: only what people use while the AI edits. On: every manual editing tool.
+  const [allTools, setAllTools] = usePersistedState('cc.timelineTools', false);
   const captionTracks = captionTrackEntries(state).filter((entry) => entry.captions);
   // On-screen text clips count as captions for the toggle (render-layer hidden with them).
   const textClipCount = state.items.filter((item) => item.kind === 'text' || item.kind === 'motion-graphic').length;
   const hasCaptions = captionTracks.length > 0 || textClipCount > 0;
   return (
     <>
-      <div className="cc-timeline-toolbar">
+      <div className="cc-timeline-toolbar" data-simple={!allTools || undefined}>
       <div className="cc-timeline-tool-group">
+        <button type="button" className="cc-bar-btn cc-tools-toggle" aria-expanded={allTools} onClick={() => {
+          // Leaving with a blade or pen active would keep an invisible tool on.
+          if (allTools && editMode !== 'selection') invokeAction('interaction-mode-selection', undefined, 'toolbar');
+          setAllTools(!allTools);
+        }}><Icon name="sliders" size={15} /><span>{allTools ? 'Esconder ferramentas' : 'Todas as ferramentas'}</span></button>
+        {!allTools && <button type="button" className="cc-bar-btn" title={t('在播放头切分选中片段 (C)')} onClick={() => invokeAction('split', undefined, 'toolbar')}><Icon name="scissors" size={15} /><span>Cortar</span></button>}
+        {!allTools && editMode !== 'selection' && <button type="button" className="cc-bar-btn" aria-pressed="true" onClick={() => invokeAction('interaction-mode-selection', undefined, 'toolbar')}><Icon name="cursor" size={15} /><span>Voltar a selecionar</span></button>}
+        {allTools && <>
         <TrackCreateControl commands={commands} />
         <ToolSep />
         <TB icon="cursor" title={t('选择模式 (V)：拖动移动 / 裁剪首尾')} active={editMode === 'selection'} onClick={() => invokeAction('interaction-mode-selection', undefined, 'toolbar')} />
@@ -184,17 +195,18 @@ export function TimelineToolbar({
           onPlaceMode={setPlaceMode}
         />
         <ToolSep />
-        <span className="cc-mic-group">
+        </>}
+        {(allTools || recorder.recording) && <span className="cc-mic-group">
           <TB icon="mic" active={recorder.recording}
             title={recorder.recording ? t('● 录音中，点击停止') : recorder.error ? t('录音失败：{error}', { error: recorder.error }) : t('录制旁白（麦克风 → 音频轨）')}
             disabled={!canRecord} onClick={recorder.toggle} />
           <Icon name="chevronDown" size={13} />
-        </span>
+        </span>}
         {recorder.recording && <span title={t('录音中')} style={{ width: 8, height: 8, borderRadius: '50%', background: theme.accent, animation: 'cc-rec-pulse 1.2s ease-out infinite', flexShrink: 0 }} />}
-        <TimelineSpeedControl
+        {allTools && <TimelineSpeedControl
           item={speedItem}
           onChange={(rate) => { if (speedItem) commands.setItemSpeed(speedItem.id, rate); }}
-        />
+        />}
       </div>
       <div className="cc-timeline-transport">
       <TB
@@ -211,7 +223,7 @@ export function TimelineToolbar({
         title={t('缩放时间轴')} className="cc-timeline-zoom" />
       <TB icon="zoomIn" title={t('放大时间轴 (⌘＋)')} tipRight onClick={() => invokeAction('zoom-in', undefined, 'toolbar')} />
       <TB icon="fit" title={t('适配视图 (⇧Z)')} tipRight onClick={() => invokeAction('zoom-fit', undefined, 'toolbar')} />
-      <TimelineFrameRateControl fps={state.fps} lock={frameRateLock} onChange={commands.setProjectFps} />
+      {allTools && <TimelineFrameRateControl fps={state.fps} lock={frameRateLock} onChange={commands.setProjectFps} />}
       <label className="cc-aspect-select cc-tip cc-tip-r" data-tip={t('画幅比例')}>
         <Icon name="aspect" size={16} />
         <select aria-label={t('画幅比例')} value={ASPECT_PRESETS.find((preset) => preset.width === state.width && preset.height === state.height)?.label ?? ''}
@@ -227,11 +239,11 @@ export function TimelineToolbar({
           <optgroup label={t('内容适配')}><option value="__contain__">{t('留边')}</option><option value="__cover__">{t('裁切')}</option></optgroup>
         </select>
       </label>
-      <button className={`cc-caption-toggle cc-tip cc-tip-r${captionsVisible ? ' active' : ''}`} data-tip={hasCaptions
+      {(allTools || hasCaptions) && <button className={`cc-caption-toggle cc-tip cc-tip-r${captionsVisible ? ' active' : ''}`} data-tip={hasCaptions
         ? captionTracks.length
           ? t('字幕显示')
           : t('字幕显示（画面有 {n} 个文字素材，无字幕轨数据；关闭会一并隐藏）', { n: textClipCount })
-        : t('字幕显示（暂无字幕或文字素材，先转写或让 Agent 生成）')} aria-label={t('字幕显示')} disabled={!hasCaptions} onClick={() => commands.setCaptionsHidden(captionsVisible)}><Icon name="captions" size={17} /><span>{captionsVisible ? t('开启') : t('未开启')}</span><Icon name="chevronDown" size={13} /></button>
+        : t('字幕显示（暂无字幕或文字素材，先转写或让 Agent 生成）')} aria-label={t('字幕显示')} disabled={!hasCaptions} onClick={() => commands.setCaptionsHidden(captionsVisible)}><Icon name="captions" size={17} /><span>{captionsVisible ? t('开启') : t('未开启')}</span><Icon name="chevronDown" size={13} /></button>}
       <TB icon="fullscreen" title={t('全屏预览')} tipRight onClick={() => invokeAction('fullscreen', undefined, 'toolbar')} />
       </div>
       </div>

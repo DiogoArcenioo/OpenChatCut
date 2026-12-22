@@ -206,6 +206,55 @@ body { font-feature-settings: 'ss01', 'cv11'; }
 .cc-editor-shell input[type='search'],
 .cc-editor-shell input[type='number'] { border-radius: var(--occ-radius-control); }
 
+/* Simplified editor: labelled switches, the "Mais" menu and the short toolbar. */
+.cc-bar-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; flex-shrink: 0;
+  font: inherit; font-size: 12.5px; font-weight: 550; white-space: nowrap; color: var(--cc-text-muted);
+  background: transparent; border: 1px solid transparent; border-radius: 7px; cursor: pointer;
+}
+.cc-bar-btn:hover { color: var(--cc-text-strong); background: var(--cc-hover); }
+.cc-bar-btn[aria-pressed='true'], .cc-more > .cc-bar-btn[aria-expanded='true'] { color: var(--cc-text-strong); background: var(--cc-panel-alt); border-color: var(--occ-line); }
+.cc-bar-btn[aria-pressed='true'] svg { color: var(--cc-accent); }
+.cc-bar-btn:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 1px; }
+.cc-panel-switches { display: flex; gap: 3px; }
+.cc-more { position: relative; }
+.cc-more-backdrop { position: fixed; inset: 0; z-index: 120; }
+.cc-more-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 121; width: 252px; padding: 6px;
+  background: var(--cc-panel-alt); border: 1px solid var(--occ-line-strong); border-radius: 11px;
+  box-shadow: 0 18px 44px -14px rgba(var(--cc-shadow-rgb), 0.9);
+}
+.cc-more-panel hr { height: 1px; margin: 6px 4px; border: 0; background: var(--occ-line); }
+.cc-more-panel > div { width: 100%; }
+/* Each entry's icon button becomes a row; its tooltip text becomes the label. */
+.cc-more-panel > button.cc-tip, .cc-more-panel > div > button.cc-tip {
+  position: relative; display: flex !important; align-items: center; justify-content: flex-start !important; gap: 11px;
+  width: 100% !important; min-width: 0 !important; height: 36px !important; padding: 0 10px !important;
+  border: 0 !important; border-radius: 7px !important; color: var(--cc-text) !important; font-size: 13px !important; line-height: 1 !important; letter-spacing: 0 !important;
+}
+.cc-more-panel > button.cc-tip::after, .cc-more-panel > div > button.cc-tip::after {
+  content: attr(data-tip); position: static !important; transform: none !important; opacity: 1 !important; visibility: visible !important;
+  padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
+  font-size: 13px !important; font-weight: 500; color: inherit !important; white-space: nowrap; pointer-events: none;
+}
+.cc-more-panel > button.cc-tip::before, .cc-more-panel > div > button.cc-tip::before { display: none !important; }
+
+.cc-timeline-toolbar .cc-bar-btn { height: 28px; }
+.cc-timeline:has(> .cc-timeline-toolbar[data-simple]) .cc-track-extra { display: none !important; }
+.cc-editor-shell[data-timeline='hidden'] .cc-timeline > :not(.cc-timeline-toolbar) { visibility: hidden; }
+.cc-editor-shell[data-timeline='hidden'] .cc-timeline { min-height: 0; }
+.cc-editor-shell[data-timeline='hidden'] .cc-tools-toggle,
+.cc-editor-shell[data-timeline='hidden'] .cc-timeline-toolbar .cc-track-create { display: none; }
+.cc-chat-capability-banner > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cc-starter-more { margin-top: 6px; }
+/* All tools shown: they get a row of their own instead of squeezing the timecode. */
+.cc-timeline-toolbar:not([data-simple]) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 5px; padding-block: 5px; }
+.cc-timeline-toolbar:not([data-simple]) .cc-timeline-tool-group { grid-column: 1 / -1; padding-bottom: 5px; border-bottom: 1px solid var(--occ-line); }
+/* The "Chat da IA" switch brings it back; no leftover strip. */
+.cc-editor-shell > .cc-chat-panel.collapsed { display: none !important; }
+.cc-main-tabs { flex-wrap: wrap; row-gap: 0; height: auto !important; overflow: visible; }
+@media (max-width: 1180px) { .cc-panel-switches .cc-bar-btn span { display: none; } }
+
 /* ───────────────────────── Shared app chrome (non-editor) ───────────────────────── */
 
 .occ-kicker {
